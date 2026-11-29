@@ -1,14 +1,15 @@
-﻿using System;
-using System.Collections.Generic;
-using System.Diagnostics;
-using System.Net;
-using System.Net.Sockets;
-using System.Threading;
-using System.Threading.Tasks;
-using Blish_HUD.GameServices.ArcDps;
+﻿using Blish_HUD.GameServices.ArcDps;
 using Blish_HUD.GameServices.ArcDps.V2;
 using Blish_HUD.GameServices.ArcDps.V2.Models;
 using Microsoft.Xna.Framework;
+using System;
+using System.Collections.Generic;
+using System.Diagnostics;
+using System.Net;
+using System.Net.NetworkInformation;
+using System.Net.Sockets;
+using System.Threading;
+using System.Threading.Tasks;
 
 namespace Blish_HUD {
 
@@ -19,7 +20,6 @@ namespace Blish_HUD {
         /// The timespan after which ArcDPS is treated as not responding.
         /// </summary>
         private readonly TimeSpan _leeway = TimeSpan.FromMilliseconds(1000);
-        private readonly TimeSpan _bridgeProbeTimeout = TimeSpan.FromMilliseconds(50);
         private readonly CancellationTokenSource _arcDpsClientCancellationTokenSource = new CancellationTokenSource();
         private readonly List<Action> _registerListeners = new List<Action>();
         private IArcDpsClient _arcDpsClient;
@@ -188,32 +188,29 @@ namespace Blish_HUD {
         }
 
         private ArcDpsBridgeVersion GetVersion(uint processId) {
-            if (IsBridgeListening(GetPort(processId, ArcDpsBridgeVersion.V2))) {
-                return ArcDpsBridgeVersion.V2;
-            }
+            int v2Port = GetPort(processId, ArcDpsBridgeVersion.V2);
+            int v1Port = GetPort(processId, ArcDpsBridgeVersion.V1);
 
-            if (IsBridgeListening(GetPort(processId, ArcDpsBridgeVersion.V1))) {
-                return ArcDpsBridgeVersion.V1;
-            }
-
-            return ArcDpsBridgeVersion.None;
-        }
-
-        private bool IsBridgeListening(int port) {
-            var client = new TcpClient();
+            IPEndPoint[] listeners;
 
             try {
-                var connectTask = client.ConnectAsync(IPAddress.Loopback, port);
-
-                // Observe the exception so it isn't raised as an unobserved task exception.
-                connectTask.ContinueWith(t => _ = t.Exception, TaskContinuationOptions.OnlyOnFaulted | TaskContinuationOptions.ExecuteSynchronously);
-
-                return connectTask.Wait(_bridgeProbeTimeout) && client.Connected;
-            } catch (Exception) {
-                return false;
-            } finally {
-                client.Dispose();
+                listeners = IPGlobalProperties.GetIPGlobalProperties().GetActiveTcpListeners();
+            } catch (NetworkInformationException ex) {
+                Logger.Warn(ex, "Failed to enumerate TCP listeners.  Assuming arcdps-bhud is not running.");
+                return ArcDpsBridgeVersion.None;
             }
+
+            bool v1Listening = false;
+
+            foreach (var listener in listeners) {
+                if (listener.Port == v2Port) {
+                    return ArcDpsBridgeVersion.V2;
+                }
+
+                v1Listening |= listener.Port == v1Port;
+            }
+
+            return v1Listening ? ArcDpsBridgeVersion.V1 : ArcDpsBridgeVersion.None;
         }
     }
 
