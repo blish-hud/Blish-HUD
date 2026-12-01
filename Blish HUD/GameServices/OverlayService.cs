@@ -86,6 +86,7 @@ namespace Blish_HUD {
         private readonly object _exitLock = new object();
 
         private bool _sotoIsLive = false;
+        private bool _hallOfMonumentsIconIsLive = false;
 
         internal OverlayService() {
             SetServiceModules(this.OverlayUpdateHandler = new OverlayUpdateHandler(this));
@@ -312,15 +313,20 @@ namespace Blish_HUD {
             }
         }
 
-        private void SotoFix() {
+        private void AdjustIconOffset() {
             // TODO: We will eventually want to change this so that we detect if the active player has at least one level 80 - we use this to move the icon over one more.
             if (DateTime.UtcNow.Date >= new DateTime(2023, 8, 22, 0, 0, 0, DateTimeKind.Utc)) {
                 _sotoIsLive = true;
             }
+
+            // "On December 8, we'll launch GW2’s Hall of Monuments. It also includes a new interface (accessed from the menu bar)"
+            if (DateTime.UtcNow.Date >= new DateTime(2026, 12, 8, 0, 0, 0, DateTimeKind.Utc)) {
+                _hallOfMonumentsIconIsLive = true;
+            }
         }
 
         protected override void Load() {
-            SotoFix();
+            AdjustIconOffset();
             BuildMainWindow();
             BuildCornerIcon();
         }
@@ -394,7 +400,8 @@ namespace Blish_HUD {
             if (GameIntegration.Gw2Instance.IsInGame) {
                 int offset = /* Offset +1 if Chinese client */ (GameIntegration.ClientType.ClientType == Gw2ClientContext.ClientType.Chinese ? 1 : 0)
                            + /* Offset +1 if running TacO   */ (GameIntegration.TacO.TacOIsRunning ? 1 : 0)
-                           + /* Offset +1 if SOTO released  */ (_sotoIsLive ? 1 : 0);
+                           + /* Offset +1 if SOTO released  */ (_sotoIsLive ? 1 : 0)
+                           + /* Offset +1 if HoM icon live  */ (_hallOfMonumentsIconIsLive ? 1 : 0);
 
                 CornerIcon.LeftOffset = offset * 36;
             }
