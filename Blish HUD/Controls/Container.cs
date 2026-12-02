@@ -233,6 +233,9 @@ namespace Blish_HUD.Controls {
                 thisResult = base.TriggerMouseInput(mouseEventType, ms);
             }
 
+            // Match the clipping used in PaintChildren
+            bool mouseInContentRegion = this.ContentRegion.ToBounds(this.AbsoluteBounds).Contains(ms.Position);
+
             int count = _children.CopyToBuffer(ref _inputBuffer);
 
             try {
@@ -248,7 +251,9 @@ namespace Blish_HUD.Controls {
                 for (int i = 0; i < count; i++) {
                     var childControl = _inputBuffer[(int)(uint)~_inputOrder[i]];
 
-                    if (childControl.AbsoluteBounds.Contains(ms.Position) && childControl.Visible) {
+                    if (childControl.Visible
+                     && childControl.AbsoluteBounds.Contains(ms.Position)
+                     && (mouseInContentRegion || !childControl.ClipsBounds)) {
                         childResult = childControl.TriggerMouseInput(mouseEventType, ms);
 
                         if (childResult != null) {
