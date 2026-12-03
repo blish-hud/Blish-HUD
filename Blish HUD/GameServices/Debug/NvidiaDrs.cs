@@ -108,7 +108,7 @@ namespace Blish_HUD.Debug {
                 var application = new byte[APPLICATION_V3_BYTES];
                 WriteUInt32(application, 0, NVDRS_APPLICATION_VER_V3);
 
-                int status = findApplicationByName(hSession, exePath, out IntPtr hProfile, application);
+                int status = findApplicationByName(hSession, exePath.Replace('\\', '/'), out IntPtr hProfile, application);
 
                 if (status == NVAPI_EXECUTABLE_NOT_FOUND) {
                     status = getGlobalProfile(hSession, out hProfile);
