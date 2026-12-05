@@ -229,13 +229,6 @@ namespace Blish_HUD.Content {
             int newSizeCount = textureSizesList.Count - firstNewSizeIndex;
 
             if (newSizeCount > 0) {
-                // We only need the graphics device if there are new sizes (rare).  It's very likely that
-                // GameService.Graphics is defined by now, but we'll wait just in case.
-                if (!WaitForGraphicsService()) {
-                    Logger.Warn("Graphics service was not available after {timeout}ms.  Skipping asset metadata merge - the downloaded metadata will be used next launch.", GRAPHICS_WAIT_TIMEOUT);
-                    return;
-                }
-
                 using var ctx = GameService.Graphics.LendGraphicsDeviceContext(true);
 
                 for (int i = firstNewSizeIndex; i < textureSizesList.Count; i++) {
@@ -254,22 +247,6 @@ namespace Blish_HUD.Content {
             Volatile.Write(ref _textureReferences, mergedReferences);
 
             Logger.Debug("Asset metadata merge complete. Added {addedCount} new texture references and {newSizeCount} new sizes ({totalCount} total references).", addedCount, newSizeCount, mergedReferences.Count);
-        }
-
-        private static bool WaitForGraphicsService() {
-            int waited = 0;
-
-            while (GameService.Graphics == null) {
-                if (waited >= GRAPHICS_WAIT_TIMEOUT) {
-                    return false;
-                }
-
-                // safe - we're on a background thread
-                Thread.Sleep(GRAPHICS_WAIT_INTERVAL);
-                waited += GRAPHICS_WAIT_INTERVAL;
-            }
-
-            return true;
         }
 
         public override void Load() {
