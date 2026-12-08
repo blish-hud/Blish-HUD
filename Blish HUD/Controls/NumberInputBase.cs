@@ -234,7 +234,10 @@ namespace Blish_HUD.Controls {
 
         /// <inheritdoc />
         public override int GetCursorIndexFromPosition(int x, int y) {
-            float textStart = Width - _font.MeasureString(Text).Width - TextPaddingX - SpinnerWidth;
+            // The text is right-aligned within the (content-sized) textbox, so its
+            // starting position must be derived from the actual textbox rectangle
+            // rather than from the full space available before the spinner.
+            float textStart = _textBoxRectangle.Right - TextPaddingX - _font.MeasureString(Text).Width;
 
             int charIndex = 0;
 
