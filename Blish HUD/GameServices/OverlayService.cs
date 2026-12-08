@@ -403,7 +403,7 @@ namespace Blish_HUD {
                            + /* Offset +1 if SOTO released  */ (_sotoIsLive ? 1 : 0)
                            + /* Offset +1 if HoM icon live  */ (_hallOfMonumentsIconIsLive ? 1 : 0);
 
-                CornerIcon.LeftOffset = offset * 36;
+                CornerIcon.LeftOffset = offset * 35; // 31 / 0.897 = 34.56 🙃
             }
         }
 
