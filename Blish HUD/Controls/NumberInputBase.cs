@@ -181,9 +181,11 @@ namespace Blish_HUD.Controls {
                     currentCursorIndex = _text.Length;
                 }
 
-                float textWidth = _font.MeasureString(_text).Width;
-                float textStart = _textRectangle.Right - textWidth;
-                float cursorX = textStart + _font.MeasureString(_text.Substring(0, currentCursorIndex)).Width;
+                // Text rendering right-aligns based on the visual width, but the
+                // caret sits at the logical (advance) position after the preceding
+                // glyphs - the same way TextBox positions its caret.
+                float textStart = _textRectangle.Right - (int)_font.MeasureString(_text).Width;
+                float cursorX = textStart + MeasureStringWidth(_text.Substring(0, currentCursorIndex));
 
                 return new Rectangle(
                     (int)cursorX,
@@ -215,10 +217,11 @@ namespace Blish_HUD.Controls {
                     return Rectangle.Empty;
                 }
 
-                float textWidth = _font.MeasureString(_text).Width;
-                float textStart = _textRectangle.Right - textWidth;
-                float highlightStart = textStart + _font.MeasureString(_text.Substring(0, selectionOffset)).Width;
-                float highlightWidth = _font.MeasureString(_text.Substring(selectionOffset, selectionLength)).Width;
+                // Match the caret calculation: the text is right-aligned by its visual
+                // width, while selection offsets use logical (advance) widths.
+                float textStart = _textRectangle.Right - (int)_font.MeasureString(_text).Width;
+                float highlightStart = textStart + MeasureStringWidth(_text.Substring(0, selectionOffset));
+                float highlightWidth = MeasureStringWidth(_text.Substring(selectionOffset, selectionLength)) + 1;
 
                 var highlight = new Rectangle(
                     (int)highlightStart,
