@@ -1,5 +1,4 @@
 ﻿using Blish_HUD.GameServices;
-using Blish_HUD.Graphics;
 using Flurl.Http;
 using Microsoft.Xna.Framework;
 using Microsoft.Xna.Framework.Graphics;
@@ -25,9 +24,6 @@ namespace Blish_HUD.Content {
         private const double RETRY_COUNT  = 5;
         private const int    RETRY_DELAY  = 2000;
         private const double RETRY_RELOAD = 5000d;
-
-        private const int GRAPHICS_WAIT_INTERVAL = 50;
-        private const int GRAPHICS_WAIT_TIMEOUT  = 5000;
 
         private Point[]                           _textureSizes;
         private Dictionary<int, TextureReference> _textureReferences;
@@ -73,32 +69,105 @@ namespace Blish_HUD.Content {
         private async Task<Stream> DownloadMetadata() {
             string metadataCache = Path.Combine(_assetCachePath, METADATA_FILE);
 
+            byte[] rawMetadata;
+
             try {
-                byte[] rawMetadata = await $"{ASSETSERV_HOST}/{METADATA_FILE}".GetBytesAsync();
-
-                File.WriteAllBytes(metadataCache, rawMetadata);
-                Logger.Debug("Metadata update successful");
-
-                return new MemoryStream(rawMetadata);
+                rawMetadata = await $"{ASSETSERV_HOST}/{METADATA_FILE}".GetBytesAsync();
             } catch (Exception ex) {
                 Logger.Warn(ex, "Failed to download asset metadata from server.");
 
                 return Stream.Null;
+            }
+
+            // Don't cache (or use) anything that doesn't decompress.
+            try {
+                using var validationStream = new MemoryStream(rawMetadata, false);
+                DecompressMetadata(validationStream);
+            } catch (Exception ex) {
+                Logger.Warn(ex, "Downloaded asset metadata ({byteCount} bytes) is not valid.  Keeping the existing cache.", rawMetadata.Length);
+
+                return Stream.Null;
+            }
+
+            try {
+                WriteFileAtomically(metadataCache, rawMetadata);
+                Logger.Debug("Metadata update successful");
+            } catch (Exception ex) {
+                Logger.Warn(ex, "Failed to write asset metadata cache to {metadataCache}.", metadataCache);
+            }
+
+            // The download itself is valid, so use it for this session even if caching it failed.
+            return new MemoryStream(rawMetadata, false);
+        }
+
+        private static void WriteFileAtomically(string path, byte[] contents) {
+            string tempPath = path + ".tmp";
+
+            try {
+                using (var tempStream = new FileStream(tempPath, FileMode.Create, FileAccess.Write, FileShare.None)) {
+                    tempStream.Write(contents, 0, contents.Length);
+                    tempStream.Flush(true);
+                }
+
+                if (File.Exists(path)) {
+                    File.Replace(tempPath, path, null);
+                } else {
+                    File.Move(tempPath, path);
+                }
+            } finally {
+                TryDeleteFile(tempPath);
+            }
+        }
+
+        private static void TryDeleteFile(string path) {
+            try {
+                if (File.Exists(path)) {
+                    File.Delete(path);
+                }
+            } catch (Exception ex) {
+                Logger.Warn(ex, "Failed to delete {path}.", path);
             }
         }
 
         private void EarlyLoad() {
             string metadataCache = Path.Combine(_assetCachePath, METADATA_FILE);
 
-            // Use either existing asset metadata cache or fallback to ref.dat
+            bool loaded = false;
+
+            // Prefer the existing asset metadata cache.  A corrupt cache (e.g. a zero-filled file left behind by
+            // an interrupted write) must not prevent startup, so on failure we delete it and fall back to ref.dat.
             if (File.Exists(metadataCache)) {
-                using Stream localMetadataStream = File.Open(metadataCache, FileMode.Open, FileAccess.Read, FileShare.Read);
-                ProcessMetadataStream(localMetadataStream);
-                Logger.Debug("Local asset metadata loaded.");
-            } else {
-                using Stream metadataStream = LoadFallbackMetadataStream();
-                ProcessMetadataStream(metadataStream);
-                Logger.Debug("Fallback asset metadata loaded from ref.dat.");
+                try {
+                    using Stream localMetadataStream = File.Open(metadataCache, FileMode.Open, FileAccess.Read, FileShare.Read);
+
+                    if (localMetadataStream.Length == 0) {
+                        // An empty cache would otherwise be treated as "no metadata" and skip the ref.dat fallback.
+                        throw new InvalidDataException("Cached asset metadata is empty.");
+                    }
+
+                    ProcessMetadataStream(localMetadataStream);
+                    loaded = true;
+                    Logger.Debug("Local asset metadata loaded.");
+                } catch (Exception ex) {
+                    Logger.Warn(ex, "Cached asset metadata at {metadataCache} is unreadable or corrupt.  Deleting it and falling back to ref.dat.", metadataCache);
+                    TryDeleteFile(metadataCache);
+                }
+            }
+
+            if (!loaded) {
+                try {
+                    using Stream metadataStream = LoadFallbackMetadataStream();
+                    ProcessMetadataStream(metadataStream);
+                    Logger.Debug("Fallback asset metadata loaded from ref.dat.");
+                } catch (Exception ex) {
+                    Logger.Warn(ex, "Fallback asset metadata from ref.dat is unreadable or corrupt.");
+                }
+            }
+
+            // If neither source could be read, initialize empty so that the service still starts.
+            // The background refresh below will merge in metadata from the server if it succeeds.
+            if (_textureReferences == null) {
+                ProcessMetadataStream(Stream.Null);
             }
 
             // Trigger background update of asset metadata cache
@@ -125,13 +194,7 @@ namespace Blish_HUD.Content {
                 return;
             }
 
-            byte[] data;
-
-            using (var gzipStream = new GZipStream(metadataStream, CompressionMode.Decompress))
-            using (var ms = new MemoryStream()) {
-                gzipStream.CopyTo(ms);
-                data = ms.GetBuffer();
-            }
+            byte[] data = DecompressMetadata(metadataStream);
 
             int offset = 0;
 
@@ -152,30 +215,63 @@ namespace Blish_HUD.Content {
             }
         }
 
-        private void InitializeMetadata(byte[] data, int offset, int totalTextureCount, int sizeCount) {
-            // Initial load — build everything from scratch
-            _textureReferences = new Dictionary<int, TextureReference>(totalTextureCount);
-            _textureSizes = new Point[sizeCount];
-            _transparentTextures = new Texture2D[sizeCount];
+        private static byte[] DecompressMetadata(Stream metadataStream) {
+            byte[] data;
 
-            for (int sizeIndex = 0; sizeIndex < sizeCount; sizeIndex++) {
-                int width = BitConverter.ToInt32(data, offset);
-                offset += 4;
-                int height = BitConverter.ToInt32(data, offset);
-                offset += 4;
-
-                _textureSizes[sizeIndex] = new Point(width, height);
-                _transparentTextures[sizeIndex] = new Texture2D(BlishHud.Instance.GraphicsDevice /* This is safe since we're loading early on the main thread */, width, height);
-                _transparentTextures[sizeIndex].SetData(new Color[width * height]);
-
-                int assetCount = BitConverter.ToInt32(data, offset);
-                offset += 4;
-
-                for (int assetIndex = 0; assetIndex < assetCount; assetIndex++) {
-                    _textureReferences.Add(BitConverter.ToInt32(data, offset), new TextureReference(sizeIndex));
-                    offset += 4;
-                }
+            using (var gzipStream = new GZipStream(metadataStream, CompressionMode.Decompress, leaveOpen: true))
+            using (var ms = new MemoryStream()) {
+                gzipStream.CopyTo(ms);
+                data = ms.ToArray();
             }
+
+            if (data.Length < 8) {
+                throw new InvalidDataException($"Asset metadata payload is too short ({data.Length} bytes).");
+            }
+
+            return data;
+        }
+
+        private void InitializeMetadata(byte[] data, int offset, int totalTextureCount, int sizeCount) {
+            if (totalTextureCount < 0 || sizeCount < 0) {
+                throw new InvalidDataException($"Asset metadata header is invalid (textures: {totalTextureCount}, sizes: {sizeCount}).");
+            }
+
+            // Initial load — build everything from scratch into locals and only publish once fully parsed,
+            // so that a corrupt payload leaves the cache uninitialized (allowing a fallback) rather than half-built.
+            var textureReferences   = new Dictionary<int, TextureReference>(Math.Min(totalTextureCount, data.Length / 4));
+            var textureSizes        = new Point[sizeCount];
+            var transparentTextures = new Texture2D[sizeCount];
+
+            try {
+                for (int sizeIndex = 0; sizeIndex < sizeCount; sizeIndex++) {
+                    int width = BitConverter.ToInt32(data, offset);
+                    offset += 4;
+                    int height = BitConverter.ToInt32(data, offset);
+                    offset += 4;
+
+                    textureSizes[sizeIndex] = new Point(width, height);
+                    transparentTextures[sizeIndex] = new Texture2D(BlishHud.Instance.GraphicsDevice /* This is safe since we're loading early on the main thread */, width, height);
+                    transparentTextures[sizeIndex].SetData(new Color[width * height]);
+
+                    int assetCount = BitConverter.ToInt32(data, offset);
+                    offset += 4;
+
+                    for (int assetIndex = 0; assetIndex < assetCount; assetIndex++) {
+                        textureReferences.Add(BitConverter.ToInt32(data, offset), new TextureReference(sizeIndex));
+                        offset += 4;
+                    }
+                }
+            } catch {
+                foreach (var texture in transparentTextures) {
+                    texture?.Dispose();
+                }
+
+                throw;
+            }
+
+            _textureSizes        = textureSizes;
+            _transparentTextures = transparentTextures;
+            _textureReferences   = textureReferences;
         }
 
         private void MergeMetadata(byte[] data, int offset, int totalTextureCount, int sizeCount) {
