@@ -100,6 +100,7 @@ namespace Blish_HUD {
 
         internal void RefreshClient() {
             this.RawClient = GetRawClient();
+            _prevTick      = -1;
         }
 
         protected override void Update(GameTime gameTime) {
@@ -108,7 +109,7 @@ namespace Blish_HUD {
             this.RawClient.Update();
             HandleEvents();
 
-            if (this.RawClient.Tick > _prevTick) {
+            if (this.RawClient.Tick != _prevTick) {
                 _prevTick = this.RawClient.Tick;
 
                 this.TimeSinceTick = TimeSpan.Zero;
