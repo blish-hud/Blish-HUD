@@ -86,12 +86,27 @@ namespace Blish_HUD.Input {
             }
         }
 
+        private bool _blockSequenceFromGw2 = false;
+
         /// <summary>
         /// If <c>true</c>, the <see cref="PrimaryKey"/> is not sent to the game when it is
         /// the final key pressed in the keybinding sequence.
         /// </summary>
         [JsonIgnore]
-        public bool BlockSequenceFromGw2 { get; set; } = false;
+        public bool BlockSequenceFromGw2 {
+            get => _blockSequenceFromGw2;
+            set {
+                if (_blockSequenceFromGw2 == value) {
+                    return;
+                }
+
+                _blockSequenceFromGw2 = value;
+
+                if (!value) {
+                    GameService.Input.Keyboard.UnstageKeyBinding(this);
+                }
+            }
+        }
         
         /// <summary>
         /// Indicates if the <see cref="KeyBinding"/> is actively triggered.
