@@ -148,7 +148,7 @@
     <value>Dieses Modul benötigt die Zustimmung zu neuen API-Berechtigungen, bevor es aktiviert werden kann:</value>
   </data>
   <data name="Dependency_MissingDependencies" xml:space="preserve">
-    <value>Dieses Modul verlässt sich auf Abhängigkeiten die derzeit nicht verfügbar sind:</value>
+    <value>Dieses Modul verlässt sich auf Abhängigkeiten, die derzeit nicht verfügbar sind:</value>
   </data>
   <data name="ModuleState_Disabled" xml:space="preserve">
     <value>Deaktiviert</value>
@@ -211,7 +211,7 @@
     <value>Einstellungen löschen</value>
   </data>
   <data name="ModuleOption_ClearSettings_DescriptionDisabled" xml:space="preserve">
-    <value>Einstellungen können nicht gelöscht werden wärend das Modul aktiv ist.</value>
+    <value>Einstellungen können nicht gelöscht werden, während das Modul aktiv ist.</value>
   </data>
   <data name="ModuleOption_ClearSettings_DescriptionEnabled" xml:space="preserve">
     <value>Einstellungen des Moduls zurücksetzen.</value>
@@ -223,7 +223,7 @@
     <value>'{0}' Verzeichnis öffnen</value>
   </data>
   <data name="ModuleSettings_ShownWhenEnabled" xml:space="preserve">
-    <value>Einstellungen werden angezeigt sobald das Modul aktiviert ist</value>
+    <value>Einstellungen werden angezeigt, sobald das Modul aktiviert ist</value>
   </data>
   <data name="ModuleState_Custom_ExplicitlyIncompatible" xml:space="preserve">
     <value>Modulversion ist inkompatibel</value>
@@ -273,5 +273,8 @@ Lade einige herunter und platziere sie im Modulverzeichnis.</value>
   </data>
   <data name="ApiPermission_NotEditable" xml:space="preserve">
     <value>Berechtigungen können nur bearbeitet werden, wenn das Modul deaktiviert ist.</value>
+  </data>
+  <data name="PkgManagement_IsPreview" xml:space="preserve">
+    <value>Vorschauversion</value>
   </data>
 </root>
