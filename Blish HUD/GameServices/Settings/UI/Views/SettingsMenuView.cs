@@ -59,17 +59,25 @@ namespace Blish_HUD.Settings.UI.Views {
         public void SetMenuItems(IEnumerable<MenuItem> menuItems) {
             if (_menuSettingsList == null) return;
 
-            var selectedMenuItem = _menuSettingsList.SelectedMenuItem;
+            var menuItemsList       = menuItems.ToList();
+            var selectedMenuItem    = _menuSettingsList.SelectedMenuItem;
 
             _menuSettingsList.ClearChildren();
 
-            foreach (var menuItem in menuItems) {
+            foreach (var menuItem in menuItemsList) {
                 menuItem.Parent = _menuSettingsList;
             }
 
-            if (selectedMenuItem?.Parent != _menuSettingsList) {
-                _menuSettingsList.Select(_menuSettingsList.First() as MenuItem);
-            }
+            var itemToSelect = selectedMenuItem != null && menuItemsList.Contains(selectedMenuItem)
+                                   ? selectedMenuItem
+                                   : _menuSettingsList.FirstOrDefault() as MenuItem;
+
+            if (itemToSelect == null || _menuSettingsList.SelectedMenuItem == itemToSelect) return;
+
+            // MenuItem.Selected persists when menu items are reused by a new SettingsMenuView.
+            // Clear that stale state so Select() fires ItemSelected and builds the view again.
+            itemToSelect.Deselect();
+            _menuSettingsList.Select(itemToSelect);
         }
 
         private void SettingsListMenuOnItemSelected(object sender, ControlActivatedEventArgs e) {
