@@ -39,6 +39,7 @@ namespace Blish_HUD.Input {
                     return;
                 }
                 _primaryKey = value;
+                UpdateStaging();
                 BindingChanged?.Invoke(this, EventArgs.Empty);
             }
         }
@@ -56,6 +57,7 @@ namespace Blish_HUD.Input {
                     return;
                 }
                 _modifierKeys = value;
+                UpdateStaging();
                 BindingChanged?.Invoke(this, EventArgs.Empty);
             }
         }
@@ -86,12 +88,25 @@ namespace Blish_HUD.Input {
             }
         }
 
+        private bool _blockSequenceFromGw2 = false;
+
         /// <summary>
         /// If <c>true</c>, the <see cref="PrimaryKey"/> is not sent to the game when it is
         /// the final key pressed in the keybinding sequence.
         /// </summary>
         [JsonIgnore]
-        public bool BlockSequenceFromGw2 { get; set; } = false;
+        public bool BlockSequenceFromGw2 {
+            get => _blockSequenceFromGw2;
+            set {
+                if (_blockSequenceFromGw2 == value) {
+                    return;
+                }
+
+                _blockSequenceFromGw2 = value;
+
+                UpdateStaging();
+            }
+        }
         
         /// <summary>
         /// Indicates if the <see cref="KeyBinding"/> is actively triggered.
@@ -138,8 +153,23 @@ namespace Blish_HUD.Input {
             this.IsTriggering = false;
         }
 
+        private bool ModifiersMatch(ModifierKeys activeModifiers) {
+            return activeModifiers == this.ModifierKeys || _acceptedPrimaryModifierKeys.Contains(_primaryKey);
+        }
+
+        private void UpdateStaging() {
+            // Disabling the binding already unstages it
+            if (!_enabled) return;
+
+            if (_blockSequenceFromGw2 && ModifiersMatch(GameService.Input.Keyboard.ActiveModifiers)) {
+                GameService.Input.Keyboard.StageKeyBinding(this);
+            } else {
+                GameService.Input.Keyboard.UnstageKeyBinding(this);
+            }
+        }
+
         private void CheckTrigger(ModifierKeys activeModifiers, IEnumerable<Keys> pressedKeys) {
-            if (activeModifiers == this.ModifierKeys || _acceptedPrimaryModifierKeys.Contains(_primaryKey)) {
+            if (ModifiersMatch(activeModifiers)) {
                 if (this.BlockSequenceFromGw2) {
                     GameService.Input.Keyboard.StageKeyBinding(this);
                 }
