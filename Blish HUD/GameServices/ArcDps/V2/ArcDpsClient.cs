@@ -26,6 +26,7 @@ namespace Blish_HUD.GameServices.ArcDps {
         private NetworkStream _networkStream;
         private CancellationTokenSource _cancellationTokenSource;
         private CancellationTokenSource _linkedTokenSource;
+        private readonly CancellationTokenSource _processingTokenSource = new CancellationTokenSource();
         private CancellationToken _linkedToken;
         private bool _disposedValue;
         private CancellationToken _ct;
@@ -68,28 +69,21 @@ namespace Blish_HUD.GameServices.ArcDps {
             if (_messageQueues[(int)listener.MessageType] == null) {
                 _messageQueues[(int)listener.MessageType] = new BlockingCollection<byte[]>();
 
-                try {
-                    Task.Run(() => ProcessMessage(processor, _messageQueues[(int)listener.MessageType]));
-                } catch (OperationCanceledException) {
-                    // NOP
-                }
+                Task.Run(() => ProcessMessage(processor, _messageQueues[(int)listener.MessageType]));
             }
 
             processor.RegisterListener(listener);
         }
 
         private void ProcessMessage(MessageProcessor processor, BlockingCollection<byte[]> messageQueue) {
-            while (!_linkedToken.IsCancellationRequested) {
-                _linkedToken.ThrowIfCancellationRequested();
-                Task.Delay(1).Wait();
-                foreach (var item in messageQueue.GetConsumingEnumerable()) {
-                    _linkedToken.ThrowIfCancellationRequested();
+            try {
+                foreach (var item in messageQueue.GetConsumingEnumerable(_processingTokenSource.Token)) {
                     processor.Process(item, _linkedToken);
                     ArrayPool<byte>.Shared.Return(item);
                 }
+            } catch (OperationCanceledException) {
+                // NOP
             }
-
-            _linkedToken.ThrowIfCancellationRequested();
         }
 
         /// <summary>
@@ -236,6 +230,7 @@ namespace Blish_HUD.GameServices.ArcDps {
         protected virtual void Dispose(bool disposing) {
             if (!_disposedValue) {
                 if (disposing) {
+                    _processingTokenSource.Cancel();
                     _cancellationTokenSource.Cancel();
                     Client?.Dispose();
                     if (_messageQueues != null) {
