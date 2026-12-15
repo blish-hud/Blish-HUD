@@ -1,6 +1,7 @@
 ﻿using System;
 using System.Collections;
 using System.Collections.Generic;
+using System.Diagnostics;
 using System.IO;
 using System.IO.Compression;
 using System.Linq;
@@ -217,12 +218,18 @@ namespace Blish_HUD {
         private async Task DownloadAndCacheSpoiledListAsync() {
             string[] spoiledIdentifiers;
 
+            var stopwatch = Stopwatch.StartNew();
+
             try {
                 spoiledIdentifiers = await MODULE_SPOILEDURI.GetJsonAsync<string[]>();
             } catch (Exception ex) {
-                Logger.Warn(ex, "Failed to load the spoiled modules list.  Using the cached copy if one is available.");
+                Logger.Warn(ex, "Failed to load the spoiled modules list after {elapsedMilliseconds} ms.  Using the cached copy if one is available.", stopwatch.ElapsedMilliseconds);
                 return;
             }
+
+            stopwatch.Stop();
+
+            Logger.Debug("Downloaded the spoiled modules list in {elapsedMilliseconds} ms.", stopwatch.ElapsedMilliseconds);
 
             _spoiledModuleIdentifiers = spoiledIdentifiers.ToHashSet();
 
