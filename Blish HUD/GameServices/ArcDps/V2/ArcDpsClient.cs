@@ -82,7 +82,7 @@ namespace Blish_HUD.GameServices.ArcDps {
                     ArrayPool<byte>.Shared.Return(item);
                 }
             } catch (OperationCanceledException) {
-                // NOP
+                // NOOP
             }
         }
 
