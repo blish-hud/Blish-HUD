@@ -33,6 +33,7 @@ namespace Blish_HUD {
         private const string MODULE_MANIFESTNAME = "manifest.json";
 
         private const string MODULE_COMPATIBILITYLIST = "compatibility.json";
+        private const string MODULE_CORELISTNAME      = "core-modules.json";
         private const string MODULE_SPOILEDURI        = "https://pkgs.blishhud.com/spoiled.json";
 
         public event EventHandler<ValueEventArgs<ModuleManager>> ModuleRegistered;
@@ -40,6 +41,7 @@ namespace Blish_HUD {
 
         private List<ModuleDependency> _incompatibleModules      = new List<ModuleDependency>(0);
         private HashSet<string>        _spoiledModuleIdentifiers = new HashSet<string>(0);
+        private HashSet<string>        _coreModuleNamespaces    = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
 
         /// <summary>
         /// Access to repo management and state.
@@ -71,6 +73,37 @@ namespace Blish_HUD {
         private void DefineSettings(SettingCollection settings) {
             _moduleStates       = settings.DefineSetting(MODULESTATES_CORE_SETTING, new Dictionary<string, ModuleState>());
             _exportedOnVersions = settings.DefineSetting(EXPORTED_VERSION_SETTING,  new List<string>());
+        }
+
+        internal bool IsCoreModule(ModuleManager moduleManager) {
+            return moduleManager != null && IsCoreModule(moduleManager.Manifest?.Namespace);
+        }
+
+        internal bool IsCoreModule(string moduleNamespace) {
+            return !string.IsNullOrWhiteSpace(moduleNamespace) && _coreModuleNamespaces.Contains(moduleNamespace);
+        }
+
+        private void LoadCoreModuleList() {
+            string coreModulesPath = Path.Combine(Path.GetDirectoryName(System.Windows.Forms.Application.ExecutablePath), MODULE_CORELISTNAME);
+
+            if (!File.Exists(coreModulesPath)) {
+                Logger.Warn("Core modules list {coreModulesPath} was not found.  No core modules will be loaded.", coreModulesPath);
+                return;
+            }
+
+            try {
+                string[] coreModuleNamespaces = JsonConvert.DeserializeObject<string[]>(File.ReadAllText(coreModulesPath)) ?? Array.Empty<string>();
+
+                _coreModuleNamespaces = new HashSet<string>(
+                    coreModuleNamespaces.Where(ns => !string.IsNullOrWhiteSpace(ns)).Select(ns => ns.Trim()),
+                    StringComparer.OrdinalIgnoreCase);
+
+                Logger.Info("Loaded {coreModuleCount} core module(s): {coreModules}.",
+                            _coreModuleNamespaces.Count,
+                            string.Join(", ", _coreModuleNamespaces));
+            } catch (Exception ex) {
+                Logger.Warn(ex, "Failed to load core modules list from {coreModulesPath}.  No core modules will be loaded.", coreModulesPath);
+            }
         }
 
         internal bool ModuleIsExplicitlyIncompatible(ModuleManager moduleManager) {
@@ -279,6 +312,7 @@ namespace Blish_HUD {
         }
 
         protected override void Load() {
+            LoadCoreModuleList();
             RegisterModulesInSettings();
 
             if (ApplicationSettings.Instance.DebugEnabled) {
