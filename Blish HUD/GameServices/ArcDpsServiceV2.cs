@@ -1,14 +1,15 @@
-﻿using System;
-using System.Collections.Generic;
-using System.Diagnostics;
-using System.Net;
-using System.Net.Sockets;
-using System.Threading;
-using System.Threading.Tasks;
-using Blish_HUD.GameServices.ArcDps;
+﻿using Blish_HUD.GameServices.ArcDps;
 using Blish_HUD.GameServices.ArcDps.V2;
 using Blish_HUD.GameServices.ArcDps.V2.Models;
 using Microsoft.Xna.Framework;
+using System;
+using System.Collections.Generic;
+using System.Diagnostics;
+using System.Net;
+using System.Net.NetworkInformation;
+using System.Net.Sockets;
+using System.Threading;
+using System.Threading.Tasks;
 
 namespace Blish_HUD {
 
@@ -187,25 +188,29 @@ namespace Blish_HUD {
         }
 
         private ArcDpsBridgeVersion GetVersion(uint processId) {
-            try {
-                var port = GetPort(processId, ArcDpsBridgeVersion.V2);
-                var client = new TcpClient();
-                client.Connect(new IPEndPoint(IPAddress.Loopback, port));
-                client.Dispose();
-                return ArcDpsBridgeVersion.V2;
-            } catch (Exception) {
-            }
+            int v2Port = GetPort(processId, ArcDpsBridgeVersion.V2);
+            int v1Port = GetPort(processId, ArcDpsBridgeVersion.V1);
+
+            IPEndPoint[] listeners;
 
             try {
-                var port = GetPort(processId, ArcDpsBridgeVersion.V1);
-                var client = new TcpClient();
-                client.Connect(new IPEndPoint(IPAddress.Loopback, port));
-                client.Dispose();
-                return ArcDpsBridgeVersion.V1;
-            } catch (Exception) {
+                listeners = IPGlobalProperties.GetIPGlobalProperties().GetActiveTcpListeners();
+            } catch (NetworkInformationException ex) {
+                Logger.Warn(ex, "Failed to enumerate TCP listeners.  Assuming arcdps-bhud is not running.");
+                return ArcDpsBridgeVersion.None;
             }
 
-            return ArcDpsBridgeVersion.None;
+            bool v1Listening = false;
+
+            foreach (var listener in listeners) {
+                if (listener.Port == v2Port) {
+                    return ArcDpsBridgeVersion.V2;
+                }
+
+                v1Listening |= listener.Port == v1Port;
+            }
+
+            return v1Listening ? ArcDpsBridgeVersion.V1 : ArcDpsBridgeVersion.None;
         }
     }
 

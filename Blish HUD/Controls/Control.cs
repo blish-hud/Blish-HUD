@@ -886,9 +886,29 @@ namespace Blish_HUD.Controls {
         }
 
         private void CheckMouseLeft() {
-            if (_mouseOver && !this.AbsoluteBounds.Contains(Input.Mouse.Position)) {
+            if (_mouseOver && !IsVisibleAt(Input.Mouse.Position)) {
                 this.MouseOver = false;
             }
+        }
+
+        private bool IsVisibleAt(Point position) {
+            if (!this.AbsoluteBounds.Contains(position)) {
+                return false;
+            }
+
+            var control = this;
+
+            while (control.ClipsBounds && control.Parent != null) {
+                var parent = control.Parent;
+
+                if (!parent.ContentRegion.ToBounds(parent.AbsoluteBounds).Contains(position)) {
+                    return false;
+                }
+
+                control = parent;
+            }
+
+            return true;
         }
 
         /// <summary>

@@ -229,31 +229,39 @@ namespace Blish_HUD.Controls {
         }
 
         private bool InsertChars(int index, string value, out int length) {
-            if (string.IsNullOrEmpty(value)) {
-                length = 0;
+            length = 0;
+
+            if (string.IsNullOrEmpty(value) || _text.Length >= _maxLength) {
                 return false;
             }
 
             int startLength = _text.Length;
 
+            // Only insert as much as will fit. Letting ProcessText truncate the
+            // result would remove characters from the end of the text instead of
+            // dropping the characters that didn't fit.
+            string valueToInsert = value.Substring(0, Math.Min(value.Length, _maxLength - startLength));
+
             if (string.IsNullOrEmpty(_text)) {
-                SetText(value, true);
+                SetText(valueToInsert, true);
             } else {
-                SetText(_text.Insert(index, value), true);
+                SetText(_text.Insert(index, valueToInsert), true);
             }
 
             length = _text.Length - startLength;
-            return true;
+            return length > 0;
         }
 
         private bool InsertChar(int index, char value) {
-            if (string.IsNullOrEmpty(_text)) {
-                SetText(value.ToString(), true);
-            } else {
-                SetText(_text.Insert(index, value.ToString()), true);
+            if (_text.Length >= _maxLength) {
+                return false;
             }
 
-            return true;
+            if (string.IsNullOrEmpty(_text)) {
+                return SetText(value.ToString(), true);
+            }
+
+            return SetText(_text.Insert(index, value.ToString()), true);
         }
 
         public void Insert(int index, string value) {

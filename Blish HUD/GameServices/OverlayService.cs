@@ -90,6 +90,7 @@ namespace Blish_HUD {
         private readonly object _exitLock = new object();
 
         private bool _sotoIsLive = false;
+        private bool _hallOfMonumentsIconIsLive = false;
 
         internal OverlayService() {
             SetServiceModules(this.OverlayUpdateHandler = new OverlayUpdateHandler(this));
@@ -228,9 +229,39 @@ namespace Blish_HUD {
                                                         () => Strings.GameServices.OverlayService.Setting_DynamicHUDLoading_DisplayName,
                                                         () => Strings.GameServices.OverlayService.Setting_DynamicHUDLoading_Description);
 
-            _dynamicHUDMenuBar.SetExcluded(DynamicHUDMethod.NeverShow, DynamicHUDMethod.ShowInCombat);
-            _dynamicHUDWindows.SetExcluded(DynamicHUDMethod.NeverShow, DynamicHUDMethod.ShowInCombat);
-            _dynamicHUDLoading.SetExcluded(DynamicHUDMethod.ShowPeaceful, DynamicHUDMethod.ShowInCombat);
+            ExcludeDynamicHUDOptions(_dynamicHUDMenuBar, DynamicHUDMethod.NeverShow, DynamicHUDMethod.ShowInCombat);
+            ExcludeDynamicHUDOptions(_dynamicHUDWindows, DynamicHUDMethod.NeverShow, DynamicHUDMethod.ShowInCombat);
+            ExcludeDynamicHUDOptions(_dynamicHUDLoading, DynamicHUDMethod.ShowPeaceful, DynamicHUDMethod.ShowInCombat);
+        }
+
+        /// <summary>
+        /// Excludes the provided options from the settings UI, unless one of them is already the
+        /// active value. Options can intentionally be set by editing settings.json directly; when
+        /// that happens, the loaded value is kept selectable so that the settings UI can neither
+        /// hide nor reset it.
+        /// </summary>
+        private static void ExcludeDynamicHUDOptions(SettingEntry<DynamicHUDMethod> setting, params DynamicHUDMethod[] excluded) {
+            DynamicHUDMethod currentValue = setting.Value;
+
+            setting.SetExcluded(excluded.Where(option => option != currentValue).ToArray());
+        }
+
+        /// <summary>
+        /// Determines whether elements subject to the provided Dynamic HUD method should currently be visible.
+        /// </summary>
+        /// <param name="method">The combat-based Dynamic HUD method to evaluate (i.e. the menu bar or windows method).</param>
+        internal bool ShouldShowDynamicHUD(DynamicHUDMethod method) {
+            bool showForCombat = method switch {
+                DynamicHUDMethod.NeverShow    => false,
+                DynamicHUDMethod.ShowPeaceful => !GameService.Gw2Mumble.PlayerCharacter.IsInCombat,
+                DynamicHUDMethod.ShowInCombat => GameService.Gw2Mumble.PlayerCharacter.IsInCombat,
+                _                             => true
+            };
+
+            bool showForLoading = this.DynamicHUDLoading != DynamicHUDMethod.NeverShow
+                               || GameService.GameIntegration.Gw2Instance.IsInGame;
+
+            return showForCombat && showForLoading;
         }
 
         private void ApplyInitialSettings() {
@@ -482,15 +513,20 @@ namespace Blish_HUD {
             }
         }
 
-        private void SotoFix() {
+        private void AdjustIconOffset() {
             // TODO: We will eventually want to change this so that we detect if the active player has at least one level 80 - we use this to move the icon over one more.
             if (DateTime.UtcNow.Date >= new DateTime(2023, 8, 22, 0, 0, 0, DateTimeKind.Utc)) {
                 _sotoIsLive = true;
             }
+
+            // "On December 8, we'll launch GW2’s Hall of Monuments. It also includes a new interface (accessed from the menu bar)"
+            if (DateTime.UtcNow.Date >= new DateTime(2026, 12, 8, 0, 0, 0, DateTimeKind.Utc)) {
+                _hallOfMonumentsIconIsLive = true;
+            }
         }
 
         protected override void Load() {
-            SotoFix();
+            AdjustIconOffset();
             BuildMainWindow();
             BuildCornerIcon();
         }
@@ -582,9 +618,10 @@ namespace Blish_HUD {
             if (GameIntegration.Gw2Instance.IsInGame) {
                 int offset = /* Offset +1 if Chinese client */ (GameIntegration.ClientType.ClientType == Gw2ClientContext.ClientType.Chinese ? 1 : 0)
                            + /* Offset +1 if running TacO   */ (GameIntegration.TacO.TacOIsRunning ? 1 : 0)
-                           + /* Offset +1 if SOTO released  */ (_sotoIsLive ? 1 : 0);
+                           + /* Offset +1 if SOTO released  */ (_sotoIsLive ? 1 : 0)
+                           + /* Offset +1 if HoM icon live  */ (_hallOfMonumentsIconIsLive ? 1 : 0);
 
-                CornerIcon.LeftOffset = offset * 36;
+                CornerIcon.LeftOffset = offset * 35; // 31 / 0.897 = 34.56 🙃
             }
         }
 
