@@ -32,7 +32,7 @@ namespace Blish_HUD.Controls {
             get {
                 lock (CornerIcons) {
                     return CornerIcons.OrderByDescending(cornerIcon => cornerIcon.Exempt)
-                                      .ThenByDescending(cornerIcon => cornerIcon.Priority)
+                                      .ThenByDescending(cornerIcon => cornerIcon.OrderPriority ?? cornerIcon.Priority)
                                       .ToList();
                 }
             }
@@ -126,6 +126,20 @@ namespace Blish_HUD.Controls {
             get => _priority ?? (_icon?.GetHashCode() ?? 0);
             set {
                 if (SetProperty(ref _priority, value)) {
+                    UpdateCornerIconPositions();
+                }
+            }
+        }
+
+        private int? _orderPriority;
+        /// <summary>
+        /// An optional ordering override (used by the Corner Icons tab) that takes precedence
+        /// over <see cref="Priority"/> when sorting. <c>null</c> falls back to <see cref="Priority"/>.
+        /// </summary>
+        public int? OrderPriority {
+            get => _orderPriority;
+            set {
+                if (SetProperty(ref _orderPriority, value)) {
                     UpdateCornerIconPositions();
                 }
             }
@@ -253,7 +267,7 @@ namespace Blish_HUD.Controls {
         private static void UpdateCornerIconPositions() {
             List<CornerIcon> sortedIcons = CornerIcons.Where(cornerIcon => !(cornerIcon.Decluttered && _declutterEnabled))
                                                       .OrderByDescending(cornerIcon => cornerIcon.Exempt)
-                                                      .ThenByDescending(cornerIcon => cornerIcon.Priority)
+                                                      .ThenByDescending(cornerIcon => cornerIcon.OrderPriority ?? cornerIcon.Priority)
                                                       .ToList();
 
             int horizontalOffset = ICON_SIZE * ICON_POSITION + LeftOffset;

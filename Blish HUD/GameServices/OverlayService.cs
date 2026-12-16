@@ -276,7 +276,6 @@ namespace Blish_HUD {
 
         private readonly HashSet<CornerIcon> _cornerIconsWithLoadedState = new HashSet<CornerIcon>();
         private          int                 _nextUnsavedCornerIconOrderIndex;
-        private          bool                _applyingCornerIconOrder;
 
         private const int CORNER_ICON_ORDER_PRIORITY_BASE = int.MaxValue - 100;
         private const int CORNER_ICON_ORDER_PRIORITY_STEP = 10;
@@ -309,9 +308,6 @@ namespace Blish_HUD {
                 case nameof(CornerIcon.IconName):
                 case nameof(Control.BasicTooltipText):
                     ApplyLoadedCornerIconState(cornerIcon);
-                    break;
-                case nameof(CornerIcon.Priority):
-                    ReassertCornerIconOrder(cornerIcon);
                     break;
             }
         }
@@ -351,36 +347,8 @@ namespace Blish_HUD {
             SetCornerIconOrderPriority(cornerIcon, orderIndex);
         }
 
-        /// <summary>
-        /// Modules may set their own <see cref="CornerIcon.Priority"/> after the icon has been created.
-        /// Reassert the saved order for icons that are part of it.
-        /// </summary>
-        private void ReassertCornerIconOrder(CornerIcon cornerIcon) {
-            if (_applyingCornerIconOrder || cornerIcon.Exempt) return;
-
-            string name = cornerIcon.Name;
-
-            if (string.IsNullOrWhiteSpace(name)) return;
-
-            string[] cornerIconOrder = this.CornerIconOrder.Value;
-
-            if (cornerIconOrder == null || cornerIconOrder.Length == 0) return;
-
-            int orderIndex = Array.FindIndex(cornerIconOrder, orderedName => string.Equals(orderedName, name, StringComparison.OrdinalIgnoreCase));
-
-            if (orderIndex < 0) return;
-
-            SetCornerIconOrderPriority(cornerIcon, orderIndex);
-        }
-
         private void SetCornerIconOrderPriority(CornerIcon cornerIcon, int orderIndex) {
-            _applyingCornerIconOrder = true;
-
-            try {
-                cornerIcon.Priority = CORNER_ICON_ORDER_PRIORITY_BASE - orderIndex * CORNER_ICON_ORDER_PRIORITY_STEP;
-            } finally {
-                _applyingCornerIconOrder = false;
-            }
+            cornerIcon.OrderPriority = CORNER_ICON_ORDER_PRIORITY_BASE - orderIndex * CORNER_ICON_ORDER_PRIORITY_STEP;
         }
 
         /// <summary>
@@ -389,19 +357,32 @@ namespace Blish_HUD {
         internal void ApplyCornerIconOrder(IEnumerable<CornerIcon> orderedCornerIcons) {
             List<CornerIcon> cornerIcons = orderedCornerIcons.ToList();
 
-            _applyingCornerIconOrder = true;
-
-            try {
-                for (int i = 0; i < cornerIcons.Count; i++) {
-                    cornerIcons[i].Priority = CORNER_ICON_ORDER_PRIORITY_BASE - i * CORNER_ICON_ORDER_PRIORITY_STEP;
-                }
-            } finally {
-                _applyingCornerIconOrder = false;
+            for (int i = 0; i < cornerIcons.Count; i++) {
+                SetCornerIconOrderPriority(cornerIcons[i], i);
             }
 
             this.CornerIconOrder.Value = cornerIcons.Select(cornerIcon => cornerIcon.Name)
                                                     .Where(name => !string.IsNullOrWhiteSpace(name))
                                                     .ToArray();
+        }
+
+        /// <summary>
+        /// Clears the saved corner icon order and declutter flags and restores each
+        /// icon's own priority so the default order applies again.
+        /// </summary>
+        internal void ResetCornerIconSettings() {
+            this.DeclutteredCornerIcons.Value = Array.Empty<string>();
+            this.CornerIconOrder.Value         = Array.Empty<string>();
+
+            _nextUnsavedCornerIconOrderIndex = 0;
+
+            foreach (CornerIcon cornerIcon in CornerIcon.All) {
+                cornerIcon.OrderPriority = null;
+
+                if (cornerIcon.Decluttered) {
+                    cornerIcon.Decluttered = false;
+                }
+            }
         }
 
         private void StoreDeclutterState(CornerIcon cornerIcon) {

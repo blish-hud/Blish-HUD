@@ -20,6 +20,7 @@ namespace Blish_HUD.Overlay.UI.Views {
         private const int ROW_PADDING        = 12;
         private const int CHECKBOX_SPACE     = 42;
         private const int MOVE_BUTTONS_SPACE = 68;
+        private const int RESET_BUTTON_AREA  = 42;
 
         // Set to true to place the move arrows between the checkbox and the icon
         // instead of on the far right of the row.
@@ -35,7 +36,7 @@ namespace Blish_HUD.Overlay.UI.Views {
             var cornerIconsPanel = new Panel() {
                 ShowBorder = true,
                 Width      = buildPanel.Width,
-                Height     = buildPanel.Height,
+                Height     = buildPanel.Height - RESET_BUTTON_AREA,
                 Title      = "Corner Icons",
                 CanScroll  = true,
                 Parent     = buildPanel
@@ -56,6 +57,21 @@ namespace Blish_HUD.Overlay.UI.Views {
                 Width          = contentWidth,
                 Top            = hintLabel.Bottom,
                 Parent         = cornerIconsPanel
+            };
+
+            var resetButton = new StandardButton() {
+                Text             = "Reset Corner Icon Settings",
+                Width            = 240,
+                Height           = 30,
+                Left             = (buildPanel.Width - 240) / 2,
+                Top              = cornerIconsPanel.Bottom + 6,
+                BasicTooltipText = "Restores the corner icon order and declutter flags to their defaults.",
+                Parent           = buildPanel
+            };
+
+            resetButton.Click += (sender, e) => {
+                GameService.Overlay.ResetCornerIconSettings();
+                QueueRefresh();
             };
 
             BuildCornerIconMenuItems();
