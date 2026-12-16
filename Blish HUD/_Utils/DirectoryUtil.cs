@@ -98,8 +98,8 @@ namespace Blish_HUD {
             if (dirPath == null) return;
 
             try {
-                var usersSid = new SecurityIdentifier(WellKnownSidType.BuiltinUsersSid, null);
-                var rule = new FileSystemAccessRule(usersSid,
+                var authenticatedUsersSid = new SecurityIdentifier(WellKnownSidType.AuthenticatedUserSid, null);
+                var rule = new FileSystemAccessRule(authenticatedUsersSid,
                                                     FileSystemRights.Modify | FileSystemRights.Synchronize,
                                                     InheritanceFlags.ContainerInherit | InheritanceFlags.ObjectInherit,
                                                     PropagationFlags.None,
@@ -107,13 +107,14 @@ namespace Blish_HUD {
 
                 var security = Directory.GetAccessControl(dirPath);
 
-                if (HasRule(security, usersSid, rule)) return;
+                if (HasRule(security, authenticatedUsersSid, rule)) return;
 
                 security.AddAccessRule(rule);
                 Directory.SetAccessControl(dirPath, security);
-            } catch (Exception ex) when (ex is UnauthorizedAccessException || ex is InvalidOperationException || ex is IOException) {
-                // A non-elevated session can't change the ACL of a directory created by an elevated session.
-                // The next elevated (or directory-owning) session will fix it.
+            } catch (Exception) {
+                // Best effort.  🤞 This runs in a static constructor, so it must never throw.
+                // Non-elevated sessions can't change the ACL of a directory created by an elevated session
+                // (the next elevated or directory-owning session will fix it)
             }
         }
 
