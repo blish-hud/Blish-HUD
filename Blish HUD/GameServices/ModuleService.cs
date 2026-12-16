@@ -174,6 +174,12 @@ namespace Blish_HUD {
 
             this.ModuleRegistered?.Invoke(this, new ValueEventArgs<ModuleManager>(moduleManager));
 
+            if (IsCoreModule(moduleManager) && !_moduleStates.Value[moduleManifest.Namespace].Enabled) {
+                Logger.Info("Core module {module} is mandatory and will be force-enabled.", moduleManifest.GetDetailedName());
+                _moduleStates.Value[moduleManifest.Namespace].Enabled = true;
+                GameService.Settings.Save();
+            }
+
             if (moduleManifest.EnabledWithoutGW2 && _moduleStates.Value[moduleManifest.Namespace].Enabled) {
                 moduleManager.TryEnable();
             }
