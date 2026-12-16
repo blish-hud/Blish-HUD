@@ -173,7 +173,7 @@ namespace Blish_HUD {
                                                               () => Strings.GameServices.OverlayService.Setting_ToggleBlishWindowKeybind_Description);
 
             this.ToggleCornerIconDeclutter = settings.DefineSetting(nameof(this.ToggleCornerIconDeclutter),
-                                                                    new KeyBinding(ModifierKeys.Shift | ModifierKeys.Ctrl, Keys.I),
+                                                                    new KeyBinding(),
                                                                     () => Strings.GameServices.OverlayService.Setting_ToggleCornerIconDeclutter_DisplayName,
                                                                     () => Strings.GameServices.OverlayService.Setting_ToggleCornerIconDeclutter_Description);
 
@@ -527,7 +527,7 @@ namespace Blish_HUD {
         }
 
         private void BuildCornerIconsTab() {
-            this.BlishHudWindow.AddTab("Corner Icons",
+            this.BlishHudWindow.AddTab(Strings.GameServices.OverlayService.CornerIconsTab_Name,
                                        AsyncTexture2D.FromAssetId(102323),
                                        () => new CornerIconsView(),
                                        int.MaxValue - 20);

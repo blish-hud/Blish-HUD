@@ -642,6 +642,60 @@ namespace Blish_HUD.Strings.GameServices {
         }
         
         /// <summary>
+        ///   Looks up a localized string similar to Corner Icons.
+        /// </summary>
+        internal static string CornerIconsTab_Name {
+            get {
+                return ResourceManager.GetString("CornerIconsTab_Name", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Looks up a localized string similar to Check an icon to declutter it. Use the arrows to move it..
+        /// </summary>
+        internal static string CornerIcons_Hint {
+            get {
+                return ResourceManager.GetString("CornerIcons_Hint", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Looks up a localized string similar to (Unnamed).
+        /// </summary>
+        internal static string CornerIcons_Unnamed {
+            get {
+                return ResourceManager.GetString("CornerIcons_Unnamed", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Looks up a localized string similar to This icon is exempt and can not be moved or decluttered..
+        /// </summary>
+        internal static string CornerIcons_ExemptTooltip {
+            get {
+                return ResourceManager.GetString("CornerIcons_ExemptTooltip", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Looks up a localized string similar to Reset Corner Icon Settings.
+        /// </summary>
+        internal static string CornerIcons_ResetButton {
+            get {
+                return ResourceManager.GetString("CornerIcons_ResetButton", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Looks up a localized string similar to Restores the corner icon order and declutter flags to their defaults..
+        /// </summary>
+        internal static string CornerIcons_ResetButtonTooltip {
+            get {
+                return ResourceManager.GetString("CornerIcons_ResetButtonTooltip", resourceCulture);
+            }
+        }
+        
+        /// <summary>
         ///   Looks up a localized string similar to When enabled, Blish HUD will adjust it&apos;s volume to the game audio..
         /// </summary>
         internal static string Setting_UseGameVolume_Description {

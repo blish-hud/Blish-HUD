@@ -180,6 +180,30 @@ ihrer jeweiligen Besitzer.</value>
   <data name="Setting_ToggleBlishWindowKeybind_DisplayName" xml:space="preserve">
     <value>Blish HUD ein- und ausblenden</value>
   </data>
+  <data name="Setting_ToggleCornerIconDeclutter_Description" xml:space="preserve">
+    <value>Hotkey zum Ein- und Ausblenden der als ausgeblendet markierten Corner Icons</value>
+  </data>
+  <data name="Setting_ToggleCornerIconDeclutter_DisplayName" xml:space="preserve">
+    <value>Corner Icons ausblenden umschalten</value>
+  </data>
+  <data name="CornerIconsTab_Name" xml:space="preserve">
+    <value>Corner Icons</value>
+  </data>
+  <data name="CornerIcons_Hint" xml:space="preserve">
+    <value>Markiere ein Icon, um es auszublenden. Mit den Pfeilen kannst du es verschieben.</value>
+  </data>
+  <data name="CornerIcons_Unnamed" xml:space="preserve">
+    <value>(Unbenannt)</value>
+  </data>
+  <data name="CornerIcons_ExemptTooltip" xml:space="preserve">
+    <value>Dieses Icon ist ausgenommen und kann weder verschoben noch ausgeblendet werden.</value>
+  </data>
+  <data name="CornerIcons_ResetButton" xml:space="preserve">
+    <value>Corner Icons zurücksetzen</value>
+  </data>
+  <data name="CornerIcons_ResetButtonTooltip" xml:space="preserve">
+    <value>Stellt die Reihenfolge und die Ausblendemarkierungen der Corner Icons auf die Standardwerte zurück.</value>
+  </data>
   <data name="ConnectionStatus_ArcDPSBridge_Connected" xml:space="preserve">
     <value>Mit dem ArcDPS-Plugin verbunden.</value>
   </data>

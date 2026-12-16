@@ -37,7 +37,7 @@ namespace Blish_HUD.Overlay.UI.Views {
                 ShowBorder = true,
                 Width      = buildPanel.Width,
                 Height     = buildPanel.Height - RESET_BUTTON_AREA,
-                Title      = "Corner Icons",
+                Title      = Strings.GameServices.OverlayService.CornerIconsTab_Name,
                 CanScroll  = true,
                 Parent     = buildPanel
             };
@@ -45,7 +45,7 @@ namespace Blish_HUD.Overlay.UI.Views {
             int contentWidth = cornerIconsPanel.ContentRegion.Width - (ROW_PADDING * 2);
 
             var hintLabel = new Label() {
-                Text      = "Check an icon to declutter it. Use the arrows to move it.",
+                Text      = Strings.GameServices.OverlayService.CornerIcons_Hint,
                 Width     = contentWidth,
                 Height    = 28,
                 TextColor = Color.LightGray,
@@ -60,12 +60,12 @@ namespace Blish_HUD.Overlay.UI.Views {
             };
 
             var resetButton = new StandardButton() {
-                Text             = "Reset Corner Icon Settings",
+                Text             = Strings.GameServices.OverlayService.CornerIcons_ResetButton,
                 Width            = 240,
                 Height           = 30,
                 Left             = (buildPanel.Width - 240) / 2,
                 Top              = cornerIconsPanel.Bottom + 6,
-                BasicTooltipText = "Restores the corner icon order and declutter flags to their defaults.",
+                BasicTooltipText = Strings.GameServices.OverlayService.CornerIcons_ResetButtonTooltip,
                 Parent           = buildPanel
             };
 
@@ -130,7 +130,7 @@ namespace Blish_HUD.Overlay.UI.Views {
                                 ? -1
                                 : orderedIcons.IndexOf(cornerIcon);
 
-                var menuItem = new CornerIconMenuItem(string.IsNullOrWhiteSpace(name) ? "(Unnamed)" : name,
+                var menuItem = new CornerIconMenuItem(string.IsNullOrWhiteSpace(name) ? Strings.GameServices.OverlayService.CornerIcons_Unnamed : name,
                                                       cornerIcon,
                                                       cornerIcon.Exempt
                                                           ? null
@@ -143,7 +143,7 @@ namespace Blish_HUD.Overlay.UI.Views {
                     CanMoveUp        = index > 0,
                     CanMoveDown      = index >= 0 && index < orderedIcons.Count - 1,
                     BasicTooltipText = cornerIcon.Exempt
-                                           ? $"{name}\n\nThis icon is exempt and can not be moved or decluttered."
+                                           ? $"{name}\n\n{Strings.GameServices.OverlayService.CornerIcons_ExemptTooltip}"
                                            : name,
                     Parent           = _cornerIconsList
                 };

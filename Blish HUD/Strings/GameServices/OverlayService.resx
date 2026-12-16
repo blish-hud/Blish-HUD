@@ -223,6 +223,24 @@ It might not be installed.</value>
   <data name="Setting_ToggleCornerIconDeclutter_DisplayName" xml:space="preserve">
     <value>Toggle Corner Icon Declutter</value>
   </data>
+  <data name="CornerIconsTab_Name" xml:space="preserve">
+    <value>Corner Icons</value>
+  </data>
+  <data name="CornerIcons_Hint" xml:space="preserve">
+    <value>Check an icon to declutter it. Use the arrows to move it.</value>
+  </data>
+  <data name="CornerIcons_Unnamed" xml:space="preserve">
+    <value>(Unnamed)</value>
+  </data>
+  <data name="CornerIcons_ExemptTooltip" xml:space="preserve">
+    <value>This icon is exempt and can not be moved or decluttered.</value>
+  </data>
+  <data name="CornerIcons_ResetButton" xml:space="preserve">
+    <value>Reset Corner Icon Settings</value>
+  </data>
+  <data name="CornerIcons_ResetButtonTooltip" xml:space="preserve">
+    <value>Restores the corner icon order and declutter flags to their defaults.</value>
+  </data>
   <data name="Setting_DynamicHUDMenuBar_Description" xml:space="preserve">
     <value>Controls visibility of the Menu bar located in the upper-left of the screen.</value>
   </data>
