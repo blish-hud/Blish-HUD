@@ -15,6 +15,7 @@ using Blish_HUD.Modules.UI.Controls;
 using Blish_HUD.Modules.UI.Views;
 using Blish_HUD.Settings;
 using Microsoft.Xna.Framework;
+using TokenPermission = Gw2Sharp.WebApi.V2.Models.TokenPermission;
 using Newtonsoft.Json;
 using Flurl.Http;
 
@@ -174,10 +175,14 @@ namespace Blish_HUD {
 
             this.ModuleRegistered?.Invoke(this, new ValueEventArgs<ModuleManager>(moduleManager));
 
-            if (IsCoreModule(moduleManager) && !_moduleStates.Value[moduleManifest.Namespace].Enabled) {
-                Logger.Info("Core module {module} is mandatory and will be force-enabled.", moduleManifest.GetDetailedName());
-                _moduleStates.Value[moduleManifest.Namespace].Enabled = true;
-                GameService.Settings.Save();
+            if (IsCoreModule(moduleManager)) {
+                if (!_moduleStates.Value[moduleManifest.Namespace].Enabled) {
+                    Logger.Info("Core module {module} is mandatory and will be force-enabled.", moduleManifest.GetDetailedName());
+                    _moduleStates.Value[moduleManifest.Namespace].Enabled = true;
+                    GameService.Settings.Save();
+                }
+
+                AutoGrantCoreModulePermissions(moduleManager);
             }
 
             if (moduleManifest.EnabledWithoutGW2 && _moduleStates.Value[moduleManifest.Namespace].Enabled) {
@@ -187,6 +192,25 @@ namespace Blish_HUD {
             RegisterModuleMenuInSettings(moduleManager);
 
             return moduleManager;
+        }
+
+        private void AutoGrantCoreModulePermissions(ModuleManager moduleManager) {
+            var state = moduleManager.State;
+            var requestedPermissions = moduleManager.Manifest.ApiPermissions.Keys.ToArray();
+
+            if (requestedPermissions.Length == 0) return;
+
+            var grantedPermissions = state.UserEnabledPermissions ?? Array.Empty<TokenPermission>();
+            var permissionsToGrant = requestedPermissions.Except(grantedPermissions).ToArray();
+
+            if (permissionsToGrant.Length == 0) return;
+
+            Logger.Info("Auto-granting API permission(s) {permissions} to core module {module}.",
+                        string.Join(", ", permissionsToGrant),
+                        moduleManager.Manifest.GetDetailedName());
+
+            state.UserEnabledPermissions = grantedPermissions.Concat(permissionsToGrant).Distinct().ToArray();
+            GameService.Settings.Save();
         }
 
         private void ExtractPackagedModule(Stream fileData, IDataReader reader) {
