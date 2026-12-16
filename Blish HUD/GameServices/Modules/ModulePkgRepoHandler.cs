@@ -53,13 +53,56 @@ namespace Blish_HUD.Modules {
 
         private MenuItem         _repoMenuItem;
         private IPkgRepoProvider _defaultRepoProvider;
+        private bool             _initialized;
 
         internal ModulePkgRepoHandler(ModuleService service) : base(service) { /* NOOP */ }
-        
-        public override void Load() {
+
+        private void Initialize() {
+            if (_initialized) return;
+            _initialized = true;
+
             DefineModuleRepoSettings(GameService.Settings.RegisterRootSettingCollection(REPO_SETTINGS));
             _defaultRepoProvider = new StaticPkgRepoProvider(_defaultRepoUrlSetting.Value);
             _repos.Add(_defaultRepoProvider);
+        }
+
+        /// <summary>
+        /// Ensures the default package repository has been loaded so that package
+        /// metadata is available before modules are registered or activated.
+        /// </summary>
+        internal bool EnsureDefaultRepoLoaded() {
+            Initialize();
+
+            try {
+                bool loaded = Task.Run(() => _defaultRepoProvider.Load(null)).GetAwaiter().GetResult();
+
+                if (!loaded) {
+                    Logger.Warn("Failed to load the default module package repository.  Modules may not be able to be resolved from the repo.");
+                }
+
+                return loaded;
+            } catch (Exception ex) {
+                Logger.Warn(ex, "Failed to load the default module package repository.  Modules may not be able to be resolved from the repo.");
+                return false;
+            }
+        }
+
+        internal PkgManifest GetLatestCompatiblePackage(string moduleNamespace) {
+            if (_defaultRepoProvider == null || string.IsNullOrWhiteSpace(moduleNamespace)) return null;
+
+            var filters = new Func<PkgManifest, bool>[] {
+                StaticPkgRepoProvider.FilterShowOnlySupportedVersion,
+                pkg => GameService.Overlay.ShowPreviews.Value || !pkg.IsPreview
+            };
+
+            return _defaultRepoProvider.GetPkgManifests(filters)
+                                       .Where(pkg => string.Equals(pkg.Namespace, moduleNamespace, StringComparison.OrdinalIgnoreCase))
+                                       .OrderBy(pkg => pkg.Version)
+                                       .LastOrDefault();
+        }
+        
+        public override void Load() {
+            Initialize();
 
             RegisterRepoManagementInSettingsUi();
         }
