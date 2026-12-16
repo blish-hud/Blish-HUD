@@ -78,10 +78,13 @@ namespace Blish_HUD.GameServices.ArcDps {
         private void ProcessMessage(MessageProcessor processor, BlockingCollection<byte[]> messageQueue) {
             try {
                 foreach (var item in messageQueue.GetConsumingEnumerable(_processingTokenSource.Token)) {
-                    processor.Process(item, _linkedToken);
-                    ArrayPool<byte>.Shared.Return(item);
+                    try {
+                        processor.Process(item, _linkedToken);
+                    } finally {
+                        ArrayPool<byte>.Shared.Return(item);
+                    }
                 }
-            } catch (OperationCanceledException) {
+            } catch (OperationCanceledException) when (_processingTokenSource.IsCancellationRequested) {
                 // NOOP
             }
         }
