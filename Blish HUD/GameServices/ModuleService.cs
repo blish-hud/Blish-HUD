@@ -484,7 +484,9 @@ namespace Blish_HUD {
         private readonly Dictionary<MenuItem, ModuleManager> _moduleMenus = new Dictionary<MenuItem, ModuleManager>();
 
         private IOrderedEnumerable<KeyValuePair<MenuItem, ModuleManager>> GetSortedMenuItems() {
-            return _moduleMenus.OrderByDescending(c => c.Value.Enabled).ThenBy(c => c.Value.Manifest.Name);
+            return _moduleMenus.OrderByDescending(c => IsCoreModule(c.Value))
+                               .ThenByDescending(c => c.Value.Enabled)
+                               .ThenBy(c => c.Value.Manifest.Name);
         }
 
         internal void SortMenuItems() {
