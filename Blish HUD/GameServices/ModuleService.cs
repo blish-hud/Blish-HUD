@@ -5,10 +5,12 @@ using System.IO;
 using System.IO.Compression;
 using System.Linq;
 using System.Text;
+using System.Threading.Tasks;
 using Blish_HUD.Content;
 using Blish_HUD.Controls;
 using Blish_HUD.Graphics.UI;
 using Blish_HUD.Modules;
+using Blish_HUD.Modules.Pkgs;
 using Blish_HUD.Modules.UI.Controls;
 using Blish_HUD.Modules.UI.Views;
 using Blish_HUD.Settings;
@@ -311,6 +313,93 @@ namespace Blish_HUD {
             return RegisterModule(new DirectoryReader(moduleDir));
         }
 
+        private List<(string Path, string Namespace, SemVer.Version Version)> GetInstalledCoreModuleArchives() {
+            var installedCoreArchives = new List<(string Path, string Namespace, SemVer.Version Version)>();
+
+            foreach (string archivePath in Directory.GetFiles(this.ModulesDirectory, $"*{MODULE_EXTENSION}", SearchOption.AllDirectories)) {
+                try {
+                    using var archive = ZipFile.OpenRead(archivePath);
+                    var manifestEntry = archive.Entries.FirstOrDefault(entry => string.Equals(entry.FullName.Replace('\\', '/'), MODULE_MANIFESTNAME, StringComparison.OrdinalIgnoreCase));
+
+                    if (manifestEntry == null) continue;
+
+                    Manifest manifest;
+                    using (var manifestReader = new StreamReader(manifestEntry.Open())) {
+                        manifest = JsonConvert.DeserializeObject<Manifest>(manifestReader.ReadToEnd());
+                    }
+
+                    if (manifest != null && IsCoreModule(manifest.Namespace)) {
+                        installedCoreArchives.Add((archivePath, manifest.Namespace, manifest.Version));
+                    }
+                } catch (Exception ex) {
+                    Logger.Debug(ex, "Failed to read manifest from module archive {modulePath} while checking core modules.", archivePath);
+                }
+            }
+
+            return installedCoreArchives;
+        }
+
+        private void EnsureCoreModules() {
+            if (_coreModuleNamespaces.Count == 0) return;
+
+            if (!this.ModulePkgRepoHandler.EnsureDefaultRepoLoaded()) {
+                Logger.Warn("Core modules could not be checked because the default module package repository failed to load.  Continuing launch.");
+                return;
+            }
+
+            var installedCoreArchives = GetInstalledCoreModuleArchives();
+
+            foreach (string coreNamespace in _coreModuleNamespaces) {
+                try {
+                    PkgManifest latestPackage = this.ModulePkgRepoHandler.GetLatestCompatiblePackage(coreNamespace);
+
+                    if (latestPackage == null) {
+                        Logger.Warn("Core module {coreModuleNamespace} was not found in the module package repository.", coreNamespace);
+                        continue;
+                    }
+
+                    var matchingArchives = installedCoreArchives
+                                           .Where(archive => string.Equals(archive.Namespace, coreNamespace, StringComparison.OrdinalIgnoreCase))
+                                           .ToList();
+
+                    if (matchingArchives.Count > 0) {
+                        var installedVersion = matchingArchives.OrderBy(archive => archive.Version).Last().Version;
+
+                        if (installedVersion >= latestPackage.Version) {
+                            Logger.Debug("Core module {coreModuleNamespace} v{installedVersion} is already installed.", coreNamespace, installedVersion);
+                            continue;
+                        }
+
+                        Logger.Info("Core module {coreModuleNamespace} v{installedVersion} is outdated (latest compatible is v{latestVersion}).", coreNamespace, installedVersion, latestPackage.Version);
+                    } else {
+                        Logger.Info("Core module {coreModuleNamespace} is not installed (latest compatible is v{latestVersion}).", coreNamespace, latestPackage.Version);
+                    }
+
+                    var downloadResult = Task.Run(() => this.ModulePkgRepoHandler.DownloadAndSavePackage(latestPackage)).GetAwaiter().GetResult();
+
+                    if (!downloadResult.Success) {
+                        Logger.Warn("Failed to download core module {coreModuleNamespace} v{latestVersion}: {error}", coreNamespace, latestPackage.Version, downloadResult.Error);
+                        continue;
+                    }
+
+                    Logger.Info("Core module {coreModuleNamespace} v{latestVersion} saved to {modulePath}.", coreNamespace, latestPackage.Version, downloadResult.ModulePath);
+
+                    foreach (var oldArchive in matchingArchives) {
+                        if (string.Equals(oldArchive.Path, downloadResult.ModulePath, StringComparison.OrdinalIgnoreCase)) continue;
+
+                        try {
+                            File.Delete(oldArchive.Path);
+                            Logger.Info("Removed outdated core module archive {modulePath}.", oldArchive.Path);
+                        } catch (Exception ex) {
+                            Logger.Warn(ex, "Failed to remove outdated core module archive {modulePath}.", oldArchive.Path);
+                        }
+                    }
+                } catch (Exception ex) {
+                    Logger.Warn(ex, "Failed to ensure core module {coreModuleNamespace}.  Continuing launch.", coreNamespace);
+                }
+            }
+        }
+
         protected override void Load() {
             LoadCoreModuleList();
             RegisterModulesInSettings();
@@ -339,6 +428,8 @@ namespace Blish_HUD {
             }
 
             HandleRefLoading();
+
+            EnsureCoreModules();
 
             foreach (string moduleArchivePath in Directory.GetFiles(this.ModulesDirectory, $"*{MODULE_EXTENSION}", SearchOption.AllDirectories)) {
                 RegisterPackedModule(moduleArchivePath);
