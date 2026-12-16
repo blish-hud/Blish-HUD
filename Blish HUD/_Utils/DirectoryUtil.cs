@@ -1,5 +1,7 @@
 ﻿using System;
 using System.IO;
+using System.Security.AccessControl;
+using System.Security.Principal;
 
 namespace Blish_HUD {
 
@@ -67,6 +69,9 @@ namespace Blish_HUD {
                                  ?? Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.CommonApplicationData,
                                                                            Environment.SpecialFolderOption.DoNotVerify), PROGRAMDATA_DIR));
 
+            // Ensure files written by an elevated session remain usable by subsequent non-elevated sessions.
+            EnsureSharedAccess(ProgramData);
+
             CreateDir(CachePath = Path.Combine(ProgramData, CACHE_DIR));
 
             // Directories under documents
@@ -87,6 +92,44 @@ namespace Blish_HUD {
             }
 
             return null;
+        }
+
+        private static void EnsureSharedAccess(string dirPath) {
+            if (dirPath == null) return;
+
+            try {
+                var authenticatedUsersSid = new SecurityIdentifier(WellKnownSidType.AuthenticatedUserSid, null);
+                var rule = new FileSystemAccessRule(authenticatedUsersSid,
+                                                    FileSystemRights.Modify | FileSystemRights.Synchronize,
+                                                    InheritanceFlags.ContainerInherit | InheritanceFlags.ObjectInherit,
+                                                    PropagationFlags.None,
+                                                    AccessControlType.Allow);
+
+                var security = Directory.GetAccessControl(dirPath);
+
+                if (HasRule(security, authenticatedUsersSid, rule)) return;
+
+                security.AddAccessRule(rule);
+                Directory.SetAccessControl(dirPath, security);
+            } catch (Exception) {
+                // Best effort.  🤞 This runs in a static constructor, so it must never throw.
+                // Non-elevated sessions can't change the ACL of a directory created by an elevated session
+                // (the next elevated or directory-owning session will fix it)
+            }
+        }
+
+        private static bool HasRule(DirectorySecurity security, SecurityIdentifier sid, FileSystemAccessRule expected) {
+            foreach (FileSystemAccessRule existing in security.GetAccessRules(true, false, typeof(SecurityIdentifier))) {
+                if (existing.AccessControlType == AccessControlType.Allow
+                 && sid.Equals(existing.IdentityReference)
+                 && (existing.FileSystemRights & expected.FileSystemRights) == expected.FileSystemRights
+                 && (existing.InheritanceFlags & expected.InheritanceFlags) == expected.InheritanceFlags
+                 && existing.PropagationFlags == PropagationFlags.None) {
+                    return true;
+                }
+            }
+
+            return false;
         }
 
         public static string RegisterDirectory(string directory) {
