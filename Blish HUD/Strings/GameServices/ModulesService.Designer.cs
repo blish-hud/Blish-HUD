@@ -223,6 +223,24 @@ namespace Blish_HUD.Strings.GameServices {
         }
         
         /// <summary>
+        ///   Looks up a localized string similar to CORE.
+        /// </summary>
+        internal static string ModuleManagement_CoreBadge {
+            get {
+                return ResourceManager.GetString("ModuleManagement_CoreBadge", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Looks up a localized string similar to Required core module maintained by Blish HUD. It is automatically installed, updated, and enabled..
+        /// </summary>
+        internal static string ModuleManagement_CoreBadgeTooltip {
+            get {
+                return ResourceManager.GetString("ModuleManagement_CoreBadgeTooltip", resourceCulture);
+            }
+        }
+        
+        /// <summary>
         ///   Looks up a localized string similar to Dependencies.
         /// </summary>
         internal static string ModuleManagement_Dependencies {

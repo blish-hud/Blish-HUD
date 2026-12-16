@@ -77,6 +77,7 @@ namespace Blish_HUD.Modules.UI.Presenters {
             this.View.ModuleNamespace = this.Model.Manifest.Namespace;
             this.View.ModuleDescription = this.Model.Manifest.Description;
             this.View.ModuleVersion = this.Model.Manifest.Version;
+            this.View.ShowCoreBadge = GameService.Module.IsCoreModule(this.Model);
             this.View.ModuleAssemblyStateDirtied = this.Model.IsModuleAssemblyStateDirty;
 
             this.View.AuthorImage = GetModuleAuthorImage();
