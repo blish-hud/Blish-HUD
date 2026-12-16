@@ -116,6 +116,14 @@ namespace Blish_HUD.Modules.UI.Views {
             set => _disableButton.Enabled = value;
         }
 
+        internal bool ShowEnableDisableButtons {
+            get => _enableButton.Visible;
+            set {
+                _enableButton.Visible  = value;
+                _disableButton.Visible = value;
+            }
+        }
+
         private ContextMenuStrip _settingMenu;
 
         public ContextMenuStrip SettingMenu {

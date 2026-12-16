@@ -88,7 +88,10 @@ namespace Blish_HUD.Modules.UI.Presenters {
 
             settingMenu.AddMenuItem(BuildClearSettingsMenuItem());
             settingMenu.AddMenuItems(BuildOpenDirsMenuItem());
-            settingMenu.AddMenuItem(BuildDeleteModuleMenuItem());
+
+            if (!GameService.Module.IsCoreModule(this.Model)) {
+                settingMenu.AddMenuItem(BuildDeleteModuleMenuItem());
+            }
 
             this.View.SettingMenu = settingMenu;
         }
@@ -165,6 +168,7 @@ namespace Blish_HUD.Modules.UI.Presenters {
         private void DisplayStatedOptions() {
             this.View.CanEnable = GetModuleCanEnable();
             this.View.CanDisable = GetModuleCanDisable();
+            this.View.ShowEnableDisableButtons = !GameService.Module.IsCoreModule(this.Model);
         }
 
         private AsyncTexture2D GetModuleAuthorImage() {
