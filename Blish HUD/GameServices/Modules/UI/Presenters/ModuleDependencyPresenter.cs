@@ -67,13 +67,31 @@ namespace Blish_HUD.Modules.UI.Presenters {
                             .Select(d => d.GetDisplayName())
                             .ToArray();
 
+            string[] requiredBy = GameService.Module.GetModulesRequiring(this.Model)
+                                                .Select(m => m.Manifest.Name)
+                                                .OrderBy(n => n, StringComparer.OrdinalIgnoreCase)
+                                                .ToArray();
+
+            var statusMessages = new List<string>();
+
             if (unmet.Any()) {
-                this.View.SetDetails(Strings.GameServices.ModulesService.Dependency_MissingDependencies
+                statusMessages.Add(Strings.GameServices.ModulesService.Dependency_MissingDependencies
                                    + "\n\n"
-                                   + string.Join("\n- ", unmet),
-                                     this.Model.State.IgnoreDependencies
-                                     ? TitledDetailView.DetailLevel.Info
-                                     : TitledDetailView.DetailLevel.Warning);
+                                   + string.Join("\n- ", unmet));
+            }
+
+            if (requiredBy.Any()) {
+                statusMessages.Add(string.Format(Strings.GameServices.ModulesService.Dependency_RequiredByOtherModules,
+                                                 string.Join("\n- ", requiredBy)));
+            }
+
+            if (statusMessages.Any()) {
+                bool hasUnmetWarning = unmet.Any() && !this.Model.State.IgnoreDependencies;
+
+                this.View.SetDetails(string.Join("\n\n", statusMessages),
+                                     hasUnmetWarning
+                                         ? TitledDetailView.DetailLevel.Warning
+                                         : TitledDetailView.DetailLevel.Info);
             } else {
                 this.View.ClearDetails();
             }
