@@ -339,6 +339,23 @@ namespace Blish_HUD {
             sortedModules.Add(module);
         }
 
+        /// <summary>
+        /// Gets the modules which directly depend on the provided module.
+        /// </summary>
+        public IReadOnlyList<ModuleManager> GetModulesRequiring(ModuleManager moduleManager) {
+            if (moduleManager == null) throw new ArgumentNullException(nameof(moduleManager));
+
+            string moduleNamespace = moduleManager.Manifest.Namespace;
+
+            return _modules.Where(module => !ReferenceEquals(module, moduleManager)
+                                         && module.Manifest.Dependencies.Any(dependency => !dependency.IsBlishHud
+                                                                                        && string.Equals(dependency.Namespace,
+                                                                                                         moduleNamespace,
+                                                                                                         StringComparison.OrdinalIgnoreCase)))
+                           .Reverse()
+                           .ToList();
+        }
+
         private enum ModuleDependencyState {
             Ready,
             Waiting,
@@ -411,6 +428,12 @@ namespace Blish_HUD {
                 _pendingModuleEnables[moduleManager] = existingUserInitiated || userInitiated;
             } else {
                 _pendingModuleEnables.Add(moduleManager, userInitiated);
+            }
+        }
+
+        internal void CancelModuleEnable(ModuleManager moduleManager) {
+            if (moduleManager != null) {
+                _pendingModuleEnables.Remove(moduleManager);
             }
         }
 

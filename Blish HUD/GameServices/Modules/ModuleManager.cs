@@ -202,7 +202,28 @@ namespace Blish_HUD.Modules {
         }
 
         public void Disable() {
-            if (!this.Enabled) return;
+            Disable(new HashSet<ModuleManager>());
+        }
+
+        private void Disable(HashSet<ModuleManager> disabling) {
+            if (!disabling.Add(this)) return;
+
+            GameService.Module.CancelModuleEnable(this);
+
+            // Disable any modules which depend on this module before disabling
+            // this module so that dependents are always unloaded first.
+            foreach (var dependentModule in GameService.Module.GetModulesRequiring(this)) {
+                dependentModule.Disable(disabling);
+            }
+
+            if (!this.Enabled) {
+                if (this.State.Enabled) {
+                    this.State.Enabled = false;
+                    GameService.Settings.Save();
+                }
+
+                return;
+            }
 
             this.Enabled = false;
 
