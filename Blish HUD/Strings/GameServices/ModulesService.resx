@@ -257,4 +257,14 @@ Download some modules and place them in the modules folder.</value>
   <data name="ApiPermission_NotEditable" xml:space="preserve">
     <value>Permissions may only be edited, when the module is disabled.</value>
   </data>
+  <data name="Dependency_RequiredByOtherModules" xml:space="preserve">
+    <value>The following modules require this module:
+
+- {0}</value>
+  </data>
+  <data name="ModuleManagement_DisableModuleDependents" xml:space="preserve">
+    <value>Disabling this module will also disable the following modules:
+
+{0}</value>
+  </data>
 </root>
