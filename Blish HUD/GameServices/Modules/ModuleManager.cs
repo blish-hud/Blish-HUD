@@ -46,9 +46,38 @@ namespace Blish_HUD.Modules {
         /// </summary>
         public bool Enabled { get; private set; }
 
+        /// <summary>
+        /// Indicates if the module has finished loading.
+        /// </summary>
+        public bool Loaded => this.ModuleInstance?.RunState == ModuleRunState.Loaded;
+
         public bool DependenciesMet =>
             State.IgnoreDependencies
          || Manifest.Dependencies.TrueForAll(d => d.GetDependencyDetails().CheckResult == ModuleDependencyCheckResult.Available);
+
+        /// <summary>
+        /// Indicates if all required module dependencies are enabled and have
+        /// finished loading.
+        /// </summary>
+        public bool DependenciesLoaded {
+            get {
+                if (State.IgnoreDependencies) return true;
+
+                foreach (var dependency in Manifest.Dependencies) {
+                    var details = dependency.GetDependencyDetails();
+
+                    if (details.CheckResult != ModuleDependencyCheckResult.Available) {
+                        return false;
+                    }
+
+                    if (!dependency.IsBlishHud && details.Module?.Loaded != true) {
+                        return false;
+                    }
+                }
+
+                return true;
+            }
+        }
 
         public Manifest Manifest { get; }
 
@@ -87,6 +116,16 @@ namespace Blish_HUD.Modules {
              || this.IsModuleAssemblyStateDirty                          // User updated the module after the old assembly had already been enabled.
              || GameService.Module.ModuleIsExplicitlyIncompatible(this)) // Module is on the explicit "incompatibile" list.
                 return false;
+
+            if (!this.DependenciesMet) {
+                Logger.Warn("Module {module} cannot be enabled because its dependencies are not currently available.", this.Manifest.GetDetailedName());
+                return false;
+            }
+
+            if (!this.DependenciesLoaded) {
+                Logger.Debug("Module {module} cannot be enabled until its dependencies have finished loading.", this.Manifest.GetDetailedName());
+                return false;
+            }
 
             var missingPermissions = this.GetMissingRequiredApiPermissions();
 

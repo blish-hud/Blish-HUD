@@ -58,6 +58,9 @@ namespace Blish_HUD {
         private readonly List<ModuleManager>          _modules = new List<ModuleManager>();
         public           IReadOnlyList<ModuleManager> Modules => _modules.ToList();
 
+        private readonly Dictionary<ModuleManager, bool> _pendingModuleEnables = new Dictionary<ModuleManager, bool>();
+        private bool _isLoadingModules;
+
         internal ModuleService() {
             SetServiceModules(this.ModulePkgRepoHandler = new ModulePkgRepoHandler(this));
         }
@@ -136,14 +139,18 @@ namespace Blish_HUD {
             }
 
             _modules.Add(moduleManager);
+            SortModules();
 
             this.ModuleRegistered?.Invoke(this, new ValueEventArgs<ModuleManager>(moduleManager));
 
-            if (moduleManifest.EnabledWithoutGW2 && _moduleStates.Value[moduleManifest.Namespace].Enabled) {
-                moduleManager.TryEnable();
-            }
-
             RegisterModuleMenuInSettings(moduleManager);
+
+            if (!_isLoadingModules
+             && moduleManifest.EnabledWithoutGW2
+             && moduleManager.State.Enabled) {
+                QueueModuleEnable(moduleManager, false);
+                ProcessPendingModuleEnables();
+            }
 
             return moduleManager;
         }
@@ -255,6 +262,7 @@ namespace Blish_HUD {
             if (!_modules.Contains(moduleManager)) return;
 
             moduleManager.Disable();
+            _pendingModuleEnables.Remove(moduleManager);
 
             _modules.Remove(moduleManager);
 
@@ -278,51 +286,262 @@ namespace Blish_HUD {
             return RegisterModule(new DirectoryReader(moduleDir));
         }
 
-        protected override void Load() {
-            RegisterModulesInSettings();
+        private void SortModules() {
+            if (_modules.Count < 2) return;
 
-            if (ApplicationSettings.Instance.DebugEnabled) {
-                // Allows devs to symlink the output directories of modules in development straight to the modules folder
-                foreach (string manifestPath in Directory.GetFiles(this.ModulesDirectory, MODULE_MANIFESTNAME, SearchOption.AllDirectories)) {
-                    string moduleDir = Directory.GetParent(manifestPath).FullName;
+            var modulesByNamespace = new Dictionary<string, ModuleManager>(StringComparer.OrdinalIgnoreCase);
 
-                    RegisterUnpackedModule(moduleDir);
+            foreach (var module in _modules) {
+                string moduleNamespace = module.Manifest.Namespace;
+
+                if (!string.IsNullOrEmpty(moduleNamespace) && !modulesByNamespace.ContainsKey(moduleNamespace)) {
+                    modulesByNamespace.Add(moduleNamespace, module);
                 }
             }
 
-            if (ApplicationSettings.Instance.DebugModulePath != null) {
-                ModuleManager debugModule = null;
+            var sortedModules = new List<ModuleManager>(_modules.Count);
+            var visited       = new HashSet<ModuleManager>();
+            var visiting      = new HashSet<ModuleManager>();
 
-                if (File.Exists(ApplicationSettings.Instance.DebugModulePath)) {
-                    debugModule = RegisterPackedModule(ApplicationSettings.Instance.DebugModulePath);
-                } else if (Directory.Exists(ApplicationSettings.Instance.DebugModulePath)) {
-                    debugModule = RegisterUnpackedModule(ApplicationSettings.Instance.DebugModulePath);
-                } else {
-                    Logger.Warn("Failed to load module from path {modulePath}.", ApplicationSettings.Instance.DebugModulePath);
+            foreach (var module in _modules.OrderBy(m => m.Manifest.Namespace ?? string.Empty, StringComparer.OrdinalIgnoreCase)
+                                           .ThenBy(m => m.Manifest.Name ?? string.Empty, StringComparer.OrdinalIgnoreCase)) {
+                VisitModule(module, modulesByNamespace, sortedModules, visited, visiting);
+            }
+
+            _modules.Clear();
+            _modules.AddRange(sortedModules);
+        }
+
+        private static void VisitModule(ModuleManager                      module,
+                                        IReadOnlyDictionary<string, ModuleManager> modulesByNamespace,
+                                        List<ModuleManager>               sortedModules,
+                                        ISet<ModuleManager>               visited,
+                                        ISet<ModuleManager>               visiting) {
+            if (visited.Contains(module)) return;
+
+            if (!visiting.Add(module)) {
+                Logger.Warn("A circular dependency was detected while determining the module load order involving module {module}.",
+                            module.Manifest.GetDetailedName());
+                return;
+            }
+
+            foreach (var dependency in module.Manifest.Dependencies
+                                                    .Where(d => !d.IsBlishHud)
+                                                    .OrderBy(d => d.Namespace, StringComparer.OrdinalIgnoreCase)) {
+                if (!string.IsNullOrEmpty(dependency.Namespace)
+                 && modulesByNamespace.TryGetValue(dependency.Namespace, out var dependencyModule)) {
+                    VisitModule(dependencyModule, modulesByNamespace, sortedModules, visited, visiting);
+                }
+            }
+
+            visiting.Remove(module);
+            visited.Add(module);
+            sortedModules.Add(module);
+        }
+
+        private enum ModuleDependencyState {
+            Ready,
+            Waiting,
+            Unavailable
+        }
+
+        private ModuleDependencyState GetModuleDependencyState(ModuleManager moduleManager) {
+            if (moduleManager.State.IgnoreDependencies) return ModuleDependencyState.Ready;
+
+            foreach (var dependency in moduleManager.Manifest.Dependencies) {
+                var details = dependency.GetDependencyDetails();
+
+                if (dependency.IsBlishHud) {
+                    if (details.CheckResult != ModuleDependencyCheckResult.Available) {
+                        return ModuleDependencyState.Unavailable;
+                    }
+
+                    continue;
                 }
 
-                debugModule?.TryEnable(true);
+                switch (details.CheckResult) {
+                    case ModuleDependencyCheckResult.Available:
+                        var dependencyModule = details.Module;
+
+                        if (dependencyModule == null) {
+                            return ModuleDependencyState.Unavailable;
+                        }
+
+                        if (dependencyModule.Loaded) {
+                            continue;
+                        }
+
+                        if (dependencyModule.ModuleInstance?.RunState == ModuleRunState.Loading) {
+                            return ModuleDependencyState.Waiting;
+                        }
+
+                        return ModuleDependencyState.Unavailable;
+
+                    case ModuleDependencyCheckResult.AvailableNotEnabled:
+                        var waitingDependencyModule = details.Module;
+
+                        if (waitingDependencyModule == null) {
+                            return ModuleDependencyState.Unavailable;
+                        }
+
+                        bool waitingForGameStart = !GameService.GameIntegration.Gw2Instance.Gw2IsRunning
+                                                 && !waitingDependencyModule.Manifest.EnabledWithoutGW2
+                                                 && waitingDependencyModule.State.Enabled
+                                                 && !waitingDependencyModule.IsModuleAssemblyStateDirty
+                                                 && !ModuleIsExplicitlyIncompatible(waitingDependencyModule);
+
+                        if (waitingForGameStart || _pendingModuleEnables.ContainsKey(waitingDependencyModule)) {
+                            return ModuleDependencyState.Waiting;
+                        }
+
+                        return ModuleDependencyState.Unavailable;
+
+                    default:
+                        return ModuleDependencyState.Unavailable;
+                }
             }
 
-            HandleRefLoading();
+            return ModuleDependencyState.Ready;
+        }
 
-            foreach (string moduleArchivePath in Directory.GetFiles(this.ModulesDirectory, $"*{MODULE_EXTENSION}", SearchOption.AllDirectories)) {
-                RegisterPackedModule(moduleArchivePath);
-            }
+        private void QueueModuleEnable(ModuleManager moduleManager, bool userInitiated) {
+            if (moduleManager == null || moduleManager.Enabled) return;
 
-            if (GameService.GameIntegration.Gw2Instance.Gw2IsRunning) {
-                Gw2Instance_Gw2Started(null, null);
+            if (_pendingModuleEnables.TryGetValue(moduleManager, out bool existingUserInitiated)) {
+                _pendingModuleEnables[moduleManager] = existingUserInitiated || userInitiated;
             } else {
-                GameService.GameIntegration.Gw2Instance.Gw2Started += Gw2Instance_Gw2Started;
+                _pendingModuleEnables.Add(moduleManager, userInitiated);
             }
         }
 
-        private void Gw2Instance_Gw2Started(object sender, EventArgs e) {
+        private void QueueAutoEnabledModules() {
             foreach (var module in _modules) {
-                if (module.State.Enabled) {
-                    module.TryEnable();
+                if (module.State.Enabled && !module.Enabled) {
+                    QueueModuleEnable(module, false);
                 }
             }
+        }
+
+        private void ProcessPendingModuleEnables() {
+            if (_pendingModuleEnables.Count == 0) return;
+
+            foreach (var module in _modules.ToList()) {
+                if (!_pendingModuleEnables.TryGetValue(module, out bool userInitiated)) continue;
+
+                if (!_modules.Contains(module) || module.Enabled) {
+                    _pendingModuleEnables.Remove(module);
+                    continue;
+                }
+
+                if (module.IsModuleAssemblyStateDirty || ModuleIsExplicitlyIncompatible(module)) {
+                    _pendingModuleEnables.Remove(module);
+                    continue;
+                }
+
+                if (!userInitiated && !module.State.Enabled) {
+                    _pendingModuleEnables.Remove(module);
+                    continue;
+                }
+
+                switch (GetModuleDependencyState(module)) {
+                    case ModuleDependencyState.Waiting:
+                        continue;
+                    case ModuleDependencyState.Unavailable:
+                        _pendingModuleEnables.Remove(module);
+                        Logger.Warn("Module {module} was not enabled because one or more of its dependencies are not available.",
+                                    module.Manifest.GetDetailedName());
+                        module.Disable();
+                        continue;
+                    case ModuleDependencyState.Ready:
+                        _pendingModuleEnables.Remove(module);
+                        module.TryEnable(userInitiated);
+                        continue;
+                }
+            }
+        }
+
+        /// <summary>
+        /// Attempts to enable the module, waiting for any dependencies to finish
+        /// loading first.
+        /// </summary>
+        public bool TryEnableModule(ModuleManager moduleManager, bool userInitiated = false) {
+            if (moduleManager == null) throw new ArgumentNullException(nameof(moduleManager));
+
+            if (!_modules.Contains(moduleManager) || moduleManager.Enabled) return false;
+
+            switch (GetModuleDependencyState(moduleManager)) {
+                case ModuleDependencyState.Waiting:
+                    QueueModuleEnable(moduleManager, userInitiated);
+                    ProcessPendingModuleEnables();
+                    return moduleManager.Enabled;
+                case ModuleDependencyState.Unavailable:
+                    // Defer to TryEnable so the dependency failure is logged consistently.
+                    return moduleManager.TryEnable(userInitiated);
+                default:
+                    _pendingModuleEnables.Remove(moduleManager);
+                    return moduleManager.TryEnable(userInitiated);
+            }
+        }
+
+        protected override void Load() {
+            RegisterModulesInSettings();
+
+            _isLoadingModules = true;
+            ModuleManager debugModule = null;
+
+            try {
+                if (ApplicationSettings.Instance.DebugEnabled) {
+                    // Allows devs to symlink the output directories of modules in development straight to the modules folder
+                    foreach (string manifestPath in Directory.GetFiles(this.ModulesDirectory, MODULE_MANIFESTNAME, SearchOption.AllDirectories)) {
+                        string moduleDir = Directory.GetParent(manifestPath).FullName;
+
+                        RegisterUnpackedModule(moduleDir);
+                    }
+                }
+
+                if (ApplicationSettings.Instance.DebugModulePath != null) {
+                    if (File.Exists(ApplicationSettings.Instance.DebugModulePath)) {
+                        debugModule = RegisterPackedModule(ApplicationSettings.Instance.DebugModulePath);
+                    } else if (Directory.Exists(ApplicationSettings.Instance.DebugModulePath)) {
+                        debugModule = RegisterUnpackedModule(ApplicationSettings.Instance.DebugModulePath);
+                    } else {
+                        Logger.Warn("Failed to load module from path {modulePath}.", ApplicationSettings.Instance.DebugModulePath);
+                    }
+                }
+
+                HandleRefLoading();
+
+                foreach (string moduleArchivePath in Directory.GetFiles(this.ModulesDirectory, $"*{MODULE_EXTENSION}", SearchOption.AllDirectories)) {
+                    RegisterPackedModule(moduleArchivePath);
+                }
+            } finally {
+                _isLoadingModules = false;
+            }
+
+            SortModules();
+
+            if (debugModule != null) {
+                QueueModuleEnable(debugModule, true);
+            }
+
+            if (GameService.GameIntegration.Gw2Instance.Gw2IsRunning) {
+                QueueAutoEnabledModules();
+            } else {
+                foreach (var module in _modules) {
+                    if (module.State.Enabled && module.Manifest.EnabledWithoutGW2) {
+                        QueueModuleEnable(module, false);
+                    }
+                }
+
+                GameService.GameIntegration.Gw2Instance.Gw2Started += Gw2Instance_Gw2Started;
+            }
+
+            ProcessPendingModuleEnables();
+        }
+
+        private void Gw2Instance_Gw2Started(object sender, EventArgs e) {
+            QueueAutoEnabledModules();
+            ProcessPendingModuleEnables();
         }
 
         private          MenuItem                            _rootModuleSettingsMenuItem;
@@ -402,12 +621,19 @@ namespace Blish_HUD {
                     GameService.Debug.StopTimeFunc(module.Manifest.Name);
                 }
             }
+
+            ProcessPendingModuleEnables();
         }
 
         protected override void Unload() {
             GameService.GameIntegration.Gw2Instance.Gw2Started -= Gw2Instance_Gw2Started;
 
-            foreach (var module in _modules) {
+            _pendingModuleEnables.Clear();
+
+            // Unload dependents before the modules they depend on.
+            for (int i = _modules.Count - 1; i >= 0; i--) {
+                var module = _modules[i];
+
                 if (module.Enabled) {
                     try {
                         Logger.Info("Unloading module {module}.", module.Manifest.GetDetailedName());
