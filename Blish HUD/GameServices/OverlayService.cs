@@ -10,6 +10,7 @@ using Blish_HUD.Controls;
 using Blish_HUD.Graphics;
 using Blish_HUD.Input;
 using Blish_HUD.Overlay;
+using Blish_HUD.Overlay.UI.Controls;
 using Blish_HUD.Overlay.UI.Views;
 using Blish_HUD.Settings;
 using Blish_HUD.Settings.UI.Views;
@@ -260,6 +261,8 @@ namespace Blish_HUD {
             // DO NOT change CurrentUICulture, otherwise running threads will NOT get updated with the new default.
             CultureInfo.DefaultThreadCurrentUICulture = culture;
 
+            if (this.BlishMenuIcon != null) this.BlishMenuIcon.IconName = MenuIconName;
+
             this.UserLocaleChanged?.Invoke(this, new ValueEventArgs<CultureInfo>(culture));
         }
 
@@ -374,12 +377,19 @@ namespace Blish_HUD {
             BuildSettingTab();
         }
 
+        private static string MenuIconName => $"{Strings.Common.BlishHUD}\n\n{Strings.GameServices.InputService.Input_Mouse2}: {Strings.Common.Hint_MoreOptions}";
+
         private void BuildCornerIcon() {
-            this.BlishMenuIcon = new CornerIcon(Content.GetTexture("logo"), Content.GetTexture("logo-big"), $"{Strings.Common.BlishHUD}\n\n{Strings.GameServices.InputService.Input_Mouse2}: {Strings.Common.Hint_MoreOptions}") {
-                Priority = int.MaxValue,
-                Parent   = Graphics.SpriteScreen,
+            this.BlishMenuIcon = new CornerIcon(idleOpacity: 0.38f, slotWidth: 36) {
+                Icon      = Content.GetTexture("logo"),
+                HoverIcon = Content.GetTexture("logo-big"),
+                IconName  = MenuIconName,
+                Tooltip   = new Tooltip(),
+                Priority  = int.MaxValue,
+                Parent    = Graphics.SpriteScreen,
             };
 
+            _ = new MenuIconTooltipText(this.BlishMenuIcon) { Parent = this.BlishMenuIcon.Tooltip };
             this.BlishMenuIcon.Menu = new ContextMenuStrip(GetOverlayContextMenuItems);
 
             this.BlishMenuIcon.LeftMouseButtonReleased += delegate {
@@ -412,6 +422,7 @@ namespace Blish_HUD {
         }
 
         protected override void Unload() {
+            this.BlishMenuIcon.Tooltip?.Dispose();
             this.BlishMenuIcon.Dispose();
             this.BlishHudWindow.Dispose();
         }
