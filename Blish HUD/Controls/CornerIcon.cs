@@ -23,7 +23,8 @@ namespace Blish_HUD.Controls {
 
         private static ObservableCollection<CornerIcon> CornerIcons { get; }
 
-        private static readonly Rectangle _standardIconBounds;
+        private readonly Rectangle _iconBounds;
+        private readonly int _slotWidth;
 
         private const int ICON_POSITION = 10;
         private const int ICON_SIZE     = 30;
@@ -118,8 +119,6 @@ namespace Blish_HUD.Controls {
         static CornerIcon() {
             CornerIcons = new ObservableCollection<CornerIcon>();
 
-            _standardIconBounds = new Rectangle(0, 0, ICON_SIZE, ICON_SIZE);
-
             CornerIcons.CollectionChanged += delegate { UpdateCornerIconPositions(); };
             
             GameService.Input.Mouse.MouseMoved += (sender, e) => {
@@ -156,7 +155,10 @@ namespace Blish_HUD.Controls {
             int horizontalOffset = ICON_SIZE * ICON_POSITION + LeftOffset;
 
             for (int i = 0; i < CornerIcons.Count; i++) {
-                sortedIcons[i].Location = new Point(ICON_SIZE * i + horizontalOffset, 0);
+                // Anchor the wider golem slot to its old right edge. The first
+                // module and every subsequent hit target keep their positions.
+                int right = horizontalOffset + ICON_SIZE * (i + 1);
+                sortedIcons[i].Location = new Point(right - sortedIcons[i]._slotWidth, 0);
             }
         }
 
@@ -178,12 +180,14 @@ namespace Blish_HUD.Controls {
 
         public CornerIcon() : this(0.6f) { }
 
-        internal CornerIcon(float idleOpacity) {
+        internal CornerIcon(float idleOpacity, int slotWidth = ICON_SIZE) {
+            _slotWidth  = slotWidth;
+            _iconBounds = new Rectangle((slotWidth - ICON_SIZE) / 2, 0, ICON_SIZE, ICON_SIZE);
             _idleOpacity = idleOpacity;
             _hoverTrans  = idleOpacity;
 
             this.Parent = Graphics.SpriteScreen;
-            this.Size   = new Point(ICON_SIZE, ICON_SIZE);
+            this.Size   = new Point(_slotWidth, ICON_SIZE);
             this.DynamicHide = true;
 
             lock (CornerIcons) {
@@ -214,12 +218,12 @@ namespace Blish_HUD.Controls {
         /// <inheritdoc />
         public override void RecalculateLayout() {
             _isLoading = !string.IsNullOrEmpty(_loadingMessage);
-            _size = new Point(ICON_SIZE, _isLoading ? ICON_SIZE * 2 : ICON_SIZE);
+            _size = new Point(_slotWidth, _isLoading ? ICON_SIZE * 2 : ICON_SIZE);
         }
 
         /// <inheritdoc />
         protected override void OnMouseMoved(MouseEventArgs e) {
-            if (_isLoading && _mouseOver && this.RelativeMousePosition.Y >= _standardIconBounds.Bottom) {
+            if (_isLoading && _mouseOver && this.RelativeMousePosition.Y >= _iconBounds.Bottom) {
                 this.BasicTooltipText = _loadingMessage;
             } else if (this.Tooltip == null) {
                 this.BasicTooltipText = _iconName;
@@ -233,14 +237,14 @@ namespace Blish_HUD.Controls {
         protected override void Paint(SpriteBatch spriteBatch, Rectangle bounds) {
             if (_icon == null) return;
 
-            if (this.MouseOver && this.RelativeMousePosition.Y <= _standardIconBounds.Bottom && this.Enabled) {
-                spriteBatch.DrawOnCtrl(this, _hoverIcon ?? _icon, _standardIconBounds);
+            if (this.MouseOver && this.RelativeMousePosition.Y <= _iconBounds.Bottom && this.Enabled) {
+                spriteBatch.DrawOnCtrl(this, _hoverIcon ?? _icon, _iconBounds);
             } else {
-                spriteBatch.DrawOnCtrl(this, _icon, _standardIconBounds, Color.White * this.HoverTrans);
+                spriteBatch.DrawOnCtrl(this, _icon, _iconBounds, Color.White * this.HoverTrans);
             }
 
             if (_isLoading) {
-                LoadingSpinnerUtil.DrawLoadingSpinner(this, spriteBatch, new Rectangle(0, ICON_SIZE, ICON_SIZE, ICON_SIZE));
+                LoadingSpinnerUtil.DrawLoadingSpinner(this, spriteBatch, new Rectangle(_iconBounds.X, ICON_SIZE, ICON_SIZE, ICON_SIZE));
             }
         }
 
