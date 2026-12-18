@@ -30,6 +30,8 @@ namespace Blish_HUD.Controls {
         private const int ICON_SIZE     = 30;
 
         private bool IsBlishMenu => this == GameService.Overlay.BlishMenuIcon;
+        private MouseEventType? _pressedUntil;
+        private bool _pressPending;
         private readonly float _idleOpacity;
         private float _hoverTrans;
         public float HoverTrans {
@@ -52,6 +54,7 @@ namespace Blish_HUD.Controls {
             get => _dynamicHide;
             set {
                 if (SetProperty(ref _dynamicHide, value)) {
+                    if (!value) CancelPress();
                     float shownOpacity = this.MouseInHouse && this.IsBlishMenu ? 1f : _idleOpacity;
                     Animation.Tweener.Tween(this, new { HoverTrans = (this.DynamicHide ? shownOpacity : 0.0f) }, (this.DynamicHide ? 0.55f : 0.65f)).OnBegin(() => {
                         if (this.DynamicHide) this.Visible = true;
@@ -120,6 +123,10 @@ namespace Blish_HUD.Controls {
             CornerIcons = new ObservableCollection<CornerIcon>();
 
             CornerIcons.CollectionChanged += delegate { UpdateCornerIconPositions(); };
+
+            // The context menu opens on right-button down and may receive the release.
+            Input.Mouse.LeftMouseButtonReleased  += ReleaseMenuPress;
+            Input.Mouse.RightMouseButtonReleased += ReleaseMenuPress;
             
             GameService.Input.Mouse.MouseMoved += (sender, e) => {
                 CornerIcon[] cornerIcons = null;
@@ -207,6 +214,42 @@ namespace Blish_HUD.Controls {
             _hoverIcon = hoverIcon;
         }
 
+        private void BeginMenuPress(MouseEventType release) {
+            if (!this.IsBlishMenu || !this.Enabled || !this.DynamicHide || (uint)this.RelativeMousePosition.Y >= ICON_SIZE) return;
+
+            _pressedUntil = release;
+            // A quick tap can finish between draws. Keep one frame of feedback.
+            _pressPending = true;
+        }
+
+        private static void ReleaseMenuPress(object sender, MouseEventArgs e) {
+            var menu = GameService.Overlay.BlishMenuIcon;
+            if (menu?._pressedUntil == e.EventType) menu._pressedUntil = null;
+        }
+
+        private void CancelPress() {
+            _pressedUntil = null;
+            _pressPending = false;
+        }
+
+        /// <inheritdoc />
+        protected override void OnLeftMouseButtonPressed(MouseEventArgs e) {
+            BeginMenuPress(MouseEventType.LeftMouseButtonReleased);
+            base.OnLeftMouseButtonPressed(e);
+        }
+
+        /// <inheritdoc />
+        protected override void OnRightMouseButtonPressed(MouseEventArgs e) {
+            BeginMenuPress(MouseEventType.RightMouseButtonReleased);
+            base.OnRightMouseButtonPressed(e);
+        }
+
+        /// <inheritdoc />
+        protected override void OnMouseLeft(MouseEventArgs e) {
+            CancelPress();
+            base.OnMouseLeft(e);
+        }
+
         /// <inheritdoc />
         protected override void OnClick(MouseEventArgs e) {
             Content.PlaySoundEffectByName(@"button-click");
@@ -238,7 +281,15 @@ namespace Blish_HUD.Controls {
         protected override void Paint(SpriteBatch spriteBatch, Rectangle bounds) {
             if (_icon == null) return;
 
-            if (this.MouseOver && this.RelativeMousePosition.Y <= _iconBounds.Bottom && this.Enabled) {
+            bool hovered = this.MouseOver && this.RelativeMousePosition.Y <= _iconBounds.Bottom && this.Enabled;
+            if ((_pressedUntil.HasValue || _pressPending) && (!hovered || !Input.Mouse.CursorIsVisible || !GameService.GameIntegration.Gw2Instance.Gw2HasFocus)) {
+                CancelPress();
+            }
+
+            if (_pressedUntil.HasValue || _pressPending) {
+                spriteBatch.DrawOnCtrl(this, _icon, _iconBounds, new Color(215, 215, 215));
+                _pressPending = false;
+            } else if (hovered) {
                 spriteBatch.DrawOnCtrl(this, _hoverIcon ?? _icon, _iconBounds);
             } else {
                 spriteBatch.DrawOnCtrl(this, _icon, _iconBounds, Color.White * this.HoverTrans);
