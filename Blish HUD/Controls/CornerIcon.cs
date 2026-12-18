@@ -28,6 +28,7 @@ namespace Blish_HUD.Controls {
         private const int ICON_POSITION = 10;
         private const int ICON_SIZE     = 30;
 
+        private bool IsBlishMenu => this == GameService.Overlay.BlishMenuIcon;
         private readonly float _idleOpacity;
         private float _hoverTrans;
         public float HoverTrans {
@@ -39,7 +40,7 @@ namespace Blish_HUD.Controls {
         public bool MouseInHouse {
             get => _mouseInHouse;
             set {
-                if (SetProperty(ref _mouseInHouse, value)) {
+                if (SetProperty(ref _mouseInHouse, value) && (this.DynamicHide || !this.IsBlishMenu)) {
                     Animation.Tweener.Tween(this, new { HoverTrans = (this.MouseInHouse ? 1f : _idleOpacity) }, 0.45f);
                 }
             }
@@ -50,7 +51,8 @@ namespace Blish_HUD.Controls {
             get => _dynamicHide;
             set {
                 if (SetProperty(ref _dynamicHide, value)) {
-                    Animation.Tweener.Tween(this, new { HoverTrans = (this.DynamicHide ? _idleOpacity : 0.0f) }, (this.DynamicHide ? 0.55f : 0.65f)).OnBegin(() => {
+                    float shownOpacity = this.MouseInHouse && this.IsBlishMenu ? 1f : _idleOpacity;
+                    Animation.Tweener.Tween(this, new { HoverTrans = (this.DynamicHide ? shownOpacity : 0.0f) }, (this.DynamicHide ? 0.55f : 0.65f)).OnBegin(() => {
                         if (this.DynamicHide) this.Visible = true;
                     }).OnComplete(() => {
                         if (!this.DynamicHide) this.Visible = false;
@@ -138,7 +140,7 @@ namespace Blish_HUD.Controls {
                 var scaledMousePos = mouse.Position.ScaleToUi();
                 bool highlightModules = scaledMousePos.Y < ICON_SIZE && scaledMousePos.X < menuWidth;
                 foreach (var cornerIcon in cornerIcons) {
-                    cornerIcon.MouseInHouse = cornerIcon == GameService.Overlay.BlishMenuIcon
+                    cornerIcon.MouseInHouse = cornerIcon.IsBlishMenu
                         ? highlightGolem
                         : highlightModules;
                 }
