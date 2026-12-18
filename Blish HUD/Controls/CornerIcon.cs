@@ -25,13 +25,13 @@ namespace Blish_HUD.Controls {
 
         private static readonly Rectangle _standardIconBounds;
 
-        private const int   ICON_POSITION = 10;
-        private const int   ICON_SIZE     = 30;
-        private const float ICON_TRANS    = 0.6f;
-        
-        private float _hoverTrans = ICON_TRANS;
+        private const int ICON_POSITION = 10;
+        private const int ICON_SIZE     = 30;
+
+        private readonly float _idleOpacity;
+        private float _hoverTrans;
         public float HoverTrans {
-            get => this.Enabled ? _hoverTrans : ICON_TRANS;
+            get => this.Enabled ? _hoverTrans : _idleOpacity;
             set => SetProperty(ref _hoverTrans, value);
         }
 
@@ -40,7 +40,7 @@ namespace Blish_HUD.Controls {
             get => _mouseInHouse;
             set {
                 if (SetProperty(ref _mouseInHouse, value)) {
-                    Animation.Tweener.Tween(this, new { HoverTrans = (this.MouseInHouse ? 1f : ICON_TRANS) }, 0.45f);
+                    Animation.Tweener.Tween(this, new { HoverTrans = (this.MouseInHouse ? 1f : _idleOpacity) }, 0.45f);
                 }
             }
         }
@@ -50,7 +50,7 @@ namespace Blish_HUD.Controls {
             get => _dynamicHide;
             set {
                 if (SetProperty(ref _dynamicHide, value)) {
-                    Animation.Tweener.Tween(this, new { HoverTrans = (this.DynamicHide ? ICON_TRANS : 0.0f) }, (this.DynamicHide ? 0.55f : 0.65f)).OnBegin(() => {
+                    Animation.Tweener.Tween(this, new { HoverTrans = (this.DynamicHide ? _idleOpacity : 0.0f) }, (this.DynamicHide ? 0.55f : 0.65f)).OnBegin(() => {
                         if (this.DynamicHide) this.Visible = true;
                     }).OnComplete(() => {
                         if (!this.DynamicHide) this.Visible = false;
@@ -127,17 +127,20 @@ namespace Blish_HUD.Controls {
                     cornerIcons = CornerIcons.ToArray();
                 }
 
-                var scaledMousePos = Input.Mouse.State.Position.ScaleToUi();
-                if (scaledMousePos.Y < ICON_SIZE && scaledMousePos.X < ICON_SIZE * ICON_POSITION + LeftOffset) {
-                    foreach (var cornerIcon in cornerIcons) {
-                        cornerIcon.MouseInHouse = true;
-                    }
+                // Mouse.Position is already in logical units. Keep the golem lit
+                // across the native menu and any adjacent Blish icon.
+                var mouse = Input.Mouse;
+                int menuWidth = ICON_SIZE * ICON_POSITION + LeftOffset;
+                bool highlightGolem = mouse.CursorIsVisible && (uint)mouse.Position.Y < ICON_SIZE
+                    && ((uint)mouse.Position.X < menuWidth || mouse.ActiveControl is CornerIcon);
 
-                    return;
-                }
-
+                // Preserve the existing hover region for third-party icons.
+                var scaledMousePos = mouse.Position.ScaleToUi();
+                bool highlightModules = scaledMousePos.Y < ICON_SIZE && scaledMousePos.X < menuWidth;
                 foreach (var cornerIcon in cornerIcons) {
-                    cornerIcon.MouseInHouse = false;
+                    cornerIcon.MouseInHouse = cornerIcon == GameService.Overlay.BlishMenuIcon
+                        ? highlightGolem
+                        : highlightModules;
                 }
             };
 
@@ -171,7 +174,12 @@ namespace Blish_HUD.Controls {
             }
         }
 
-        public CornerIcon() {
+        public CornerIcon() : this(0.6f) { }
+
+        internal CornerIcon(float idleOpacity) {
+            _idleOpacity = idleOpacity;
+            _hoverTrans  = idleOpacity;
+
             this.Parent = Graphics.SpriteScreen;
             this.Size   = new Point(ICON_SIZE, ICON_SIZE);
             this.DynamicHide = true;
