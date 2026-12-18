@@ -375,7 +375,7 @@ namespace Blish_HUD {
         }
 
         private void BuildCornerIcon() {
-            this.BlishMenuIcon = new CornerIcon(idleOpacity: 0.38f, slotWidth: 33) {
+            this.BlishMenuIcon = new CornerIcon(idleOpacity: 0.38f, slotWidth: 36) {
                 Icon      = Content.GetTexture("logo"),
                 HoverIcon = Content.GetTexture("logo-big"),
                 IconName  = $"{Strings.Common.BlishHUD}\n\n{Strings.GameServices.InputService.Input_Mouse2}: {Strings.Common.Hint_MoreOptions}",

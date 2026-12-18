@@ -152,13 +152,14 @@ namespace Blish_HUD.Controls {
         private static void UpdateCornerIconPositions() {
             List<CornerIcon> sortedIcons = CornerIcons.OrderByDescending((cornerIcon) => cornerIcon.Priority).ToList();
 
-            int horizontalOffset = ICON_SIZE * ICON_POSITION + LeftOffset;
+            if (sortedIcons.Count == 0) return;
 
-            for (int i = 0; i < CornerIcons.Count; i++) {
-                // Anchor the wider golem slot to its old right edge. The first
-                // module and every subsequent hit target keep their positions.
-                int right = horizontalOffset + ICON_SIZE * (i + 1);
-                sortedIcons[i].Location = new Point(right - sortedIcons[i]._slotWidth, 0);
+            // Center the golem on the original menu position and share the
+            // added space equally between its two sides.
+            int left = ICON_SIZE * ICON_POSITION + LeftOffset - sortedIcons[0]._iconBounds.X;
+            foreach (var icon in sortedIcons) {
+                icon.Location = new Point(left, 0);
+                left += icon._slotWidth;
             }
         }
 
