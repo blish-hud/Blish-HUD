@@ -25,9 +25,16 @@ namespace Blish_HUD.Controls {
 
         private static readonly Rectangle _standardIconBounds;
 
-        private const int   ICON_POSITION = 10;
-        private const int   ICON_SIZE     = 30;
+        private const int   ICON_POSITION = 10; // legacy base offset used with ICON_SIZE to locate the native bar end
+        private const int   ICON_SIZE     = 30; // native icon slot pitch in pixels at Normal UI scale
+        private const int   ICON_ART_SIZE = 30; // drawn icon size in Blish UI pixels (~27 px at Normal UI scale)
         private const float ICON_TRANS    = 0.6f;
+
+        // Blish's Normal UI scale. Native GW2 menu bar icons use a 30 px slot pitch at this
+        // scale, with the ~26 px artwork centered inside each slot.
+        private const float NORMAL_UI_SCALE  = 0.897f;
+        private const float ICON_SLOT_PITCH  = ICON_SIZE / NORMAL_UI_SCALE;
+        private const float ICON_PADDING     = (ICON_SLOT_PITCH - ICON_ART_SIZE) / 2f;
         
         private float _hoverTrans = ICON_TRANS;
         public float HoverTrans {
@@ -116,7 +123,7 @@ namespace Blish_HUD.Controls {
         static CornerIcon() {
             CornerIcons = new ObservableCollection<CornerIcon>();
 
-            _standardIconBounds = new Rectangle(0, 0, ICON_SIZE, ICON_SIZE);
+            _standardIconBounds = new Rectangle(0, 0, ICON_ART_SIZE, ICON_ART_SIZE);
 
             CornerIcons.CollectionChanged += delegate { UpdateCornerIconPositions(); };
             
@@ -128,7 +135,7 @@ namespace Blish_HUD.Controls {
                 }
 
                 var scaledMousePos = Input.Mouse.State.Position.ScaleToUi();
-                if (scaledMousePos.Y < ICON_SIZE && scaledMousePos.X < ICON_SIZE * ICON_POSITION + LeftOffset) {
+                if (scaledMousePos.Y < ICON_SLOT_PITCH && scaledMousePos.X < GetNativeBarEndUi()) {
                     foreach (var cornerIcon in cornerIcons) {
                         cornerIcon.MouseInHouse = true;
                     }
@@ -145,13 +152,22 @@ namespace Blish_HUD.Controls {
             GameService.GameIntegration.Gw2Instance.IsInGameChanged += delegate { UpdateCornerIconDynamicHUDLoadingState(); };
         }
 
+        private static double GetNativeBarEndUi() {
+            double approximateBarOffset = ICON_SIZE * ICON_POSITION + LeftOffset;
+            double nativeSlotCount      = System.Math.Round(approximateBarOffset / ICON_SLOT_PITCH, System.MidpointRounding.AwayFromZero);
+
+            return nativeSlotCount * ICON_SLOT_PITCH;
+        }
+
         private static void UpdateCornerIconPositions() {
             List<CornerIcon> sortedIcons = CornerIcons.OrderByDescending((cornerIcon) => cornerIcon.Priority).ToList();
 
-            int horizontalOffset = ICON_SIZE * ICON_POSITION + LeftOffset;
+            double horizontalOffset = GetNativeBarEndUi();
+            int    top              = (int)System.Math.Round(ICON_PADDING);
 
             for (int i = 0; i < CornerIcons.Count; i++) {
-                sortedIcons[i].Location = new Point(ICON_SIZE * i + horizontalOffset, 0);
+                int left = (int)System.Math.Round(horizontalOffset + ICON_SLOT_PITCH * i + ICON_PADDING);
+                sortedIcons[i].Location = new Point(left, top);
             }
         }
 
@@ -173,7 +189,7 @@ namespace Blish_HUD.Controls {
 
         public CornerIcon() {
             this.Parent = Graphics.SpriteScreen;
-            this.Size   = new Point(ICON_SIZE, ICON_SIZE);
+            this.Size   = new Point(ICON_ART_SIZE, ICON_ART_SIZE);
             this.DynamicHide = true;
 
             lock (CornerIcons) {
@@ -204,7 +220,7 @@ namespace Blish_HUD.Controls {
         /// <inheritdoc />
         public override void RecalculateLayout() {
             _isLoading = !string.IsNullOrEmpty(_loadingMessage);
-            _size = new Point(ICON_SIZE, _isLoading ? ICON_SIZE * 2 : ICON_SIZE);
+            _size = new Point(ICON_ART_SIZE, _isLoading ? ICON_ART_SIZE * 2 : ICON_ART_SIZE);
         }
 
         /// <inheritdoc />
@@ -230,7 +246,7 @@ namespace Blish_HUD.Controls {
             }
 
             if (_isLoading) {
-                LoadingSpinnerUtil.DrawLoadingSpinner(this, spriteBatch, new Rectangle(0, ICON_SIZE, ICON_SIZE, ICON_SIZE));
+                LoadingSpinnerUtil.DrawLoadingSpinner(this, spriteBatch, new Rectangle(0, ICON_ART_SIZE, ICON_ART_SIZE, ICON_ART_SIZE));
             }
         }
 
