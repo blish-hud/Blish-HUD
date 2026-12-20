@@ -57,6 +57,15 @@ namespace Blish_HUD {
                 return;
             }
 
+            if (settings.UpdateHelper) {
+                // Internal elevated update helper mode. This must run before any other
+                // initialization so that no overlay modules are loaded with elevated rights.
+                if (!settings.CliExitEarly) {
+                    Environment.ExitCode = Overlay.SelfUpdater.SelfUpdateUtil.RunElevatedUpdate(settings);
+                }
+                return;
+            }
+
             Debug.ContingencyChecks.RunAll();
 
             // Check to see if we're currently mid-upgrade

@@ -195,6 +195,66 @@ namespace Blish_HUD {
         ]
         public int? MainProcessId { get; private set; }
 
+        public const string OPTION_UPDATEHELPER = "updatehelper";
+        /// <summary>
+        /// Indicates that this process is running in elevated update helper mode.
+        /// </summary>
+        [
+            Option(OPTION_UPDATEHELPER),
+            Help("Used internally to run the elevated self-update helper.")
+        ]
+        public bool UpdateHelper { get; private set; }
+
+        public const string OPTION_UPDATEARCHIVE = "updatearchive";
+        /// <summary>
+        /// The path to the downloaded update archive for the elevated update helper.
+        /// </summary>
+        [
+            OptionParameter(OPTION_UPDATEARCHIVE),
+            Help("Used internally by the elevated self-update helper.")
+        ]
+        public string UpdateArchivePath { get; private set; }
+
+        public const string OPTION_UPDATECHECKSUM = "updatechecksum";
+        /// <summary>
+        /// The expected SHA-256 checksum of the update archive for the elevated update helper.
+        /// </summary>
+        [
+            OptionParameter(OPTION_UPDATECHECKSUM),
+            Help("Used internally by the elevated self-update helper.")
+        ]
+        public string UpdateChecksum { get; private set; }
+
+        public const string OPTION_UPDATEWAITPID = "updatewaitpid";
+        /// <summary>
+        /// The process id the elevated update helper should wait on before updating.
+        /// </summary>
+        [
+            OptionParameter(OPTION_UPDATEWAITPID),
+            Help("Used internally by the elevated self-update helper.")
+        ]
+        public int? UpdateWaitPid { get; private set; }
+
+        public const string OPTION_UPDATERELAUNCHARGS = "updaterelaunchargs";
+        /// <summary>
+        /// The original launch arguments (base64 encoded JSON) to reuse when relaunching Blish HUD.
+        /// </summary>
+        [
+            OptionParameter(OPTION_UPDATERELAUNCHARGS),
+            Help("Used internally by the elevated self-update helper.")
+        ]
+        public string UpdateRelaunchArguments { get; private set; }
+
+        public const string OPTION_UPDATERELAUNCHELEVATED = "updaterelaunchelevated";
+        /// <summary>
+        /// Indicates that the previous Blish HUD process was elevated and the relaunch should remain elevated.
+        /// </summary>
+        [
+            Option(OPTION_UPDATERELAUNCHELEVATED),
+            Help("Used internally by the elevated self-update helper.")
+        ]
+        public bool UpdateRelaunchElevated { get; private set; }
+
         #endregion
 
     }
