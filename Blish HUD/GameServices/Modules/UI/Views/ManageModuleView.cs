@@ -116,6 +116,15 @@ namespace Blish_HUD.Modules.UI.Views {
             set => _disableButton.Enabled = value;
         }
 
+        /// <summary>
+        /// Tooltip text displayed when disabling the module, warning about
+        /// modules which depend on it.
+        /// </summary>
+        public string DisableModuleTooltip {
+            get => _disableButton.BasicTooltipText;
+            set => _disableButton.BasicTooltipText = value;
+        }
+
         private ContextMenuStrip _settingMenu;
 
         public ContextMenuStrip SettingMenu {

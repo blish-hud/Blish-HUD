@@ -24,6 +24,7 @@ namespace Blish_HUD.Modules.UI.Presenters {
 
             InvalidateViewState(staticDetails: true);
 
+            this.Model.ModuleEnabled += ModelOnModuleEnabled;
             this.Model.ModuleDisabled += ModelOnModuleDisabled;
 
             this.View.EnableModuleClicked += ViewOnEnableModuleClicked;
@@ -165,6 +166,17 @@ namespace Blish_HUD.Modules.UI.Presenters {
         private void DisplayStatedOptions() {
             this.View.CanEnable = GetModuleCanEnable();
             this.View.CanDisable = GetModuleCanDisable();
+
+            string[] dependentModules = GameService.Module.GetModulesRequiring(this.Model)
+                                                        .Where(m => m.State.Enabled || m.Enabled)
+                                                        .Select(m => m.Manifest.Name)
+                                                        .OrderBy(n => n, StringComparer.OrdinalIgnoreCase)
+                                                        .ToArray();
+
+            this.View.DisableModuleTooltip = dependentModules.Any()
+                ? string.Format(Strings.GameServices.ModulesService.ModuleManagement_DisableModuleDependents,
+                                string.Join("\n", dependentModules.Select(n => $"- {n}")))
+                : null;
         }
 
         private AsyncTexture2D GetModuleAuthorImage() {
@@ -184,7 +196,7 @@ namespace Blish_HUD.Modules.UI.Presenters {
         }
 
         private void ViewOnEnableModuleClicked(object sender, EventArgs e) {
-            if (this.Model.TryEnable(true)) {
+            if (GameService.Module.TryEnableModule(this.Model, true)) {
                 SubscribeToModuleRunState();
             }
         }
@@ -211,6 +223,10 @@ namespace Blish_HUD.Modules.UI.Presenters {
 
         private void ModuleInstanceOnModuleRunStateChanged(object sender, ModuleRunStateChangedEventArgs e) {
             InvalidateViewState(stateDetails: true, stateOptions: true);
+        }
+
+        private void ModelOnModuleEnabled(object sender, EventArgs e) {
+            SubscribeToModuleRunState();
         }
 
         private void ModelOnModuleDisabled(object sender, EventArgs e) {
@@ -254,6 +270,8 @@ namespace Blish_HUD.Modules.UI.Presenters {
         }
 
         protected override void Unload() {
+            this.Model.ModuleEnabled -= ModelOnModuleEnabled;
+            this.Model.ModuleDisabled -= ModelOnModuleDisabled;
             UnsubscribeFromModuleRunState();
         }
 
