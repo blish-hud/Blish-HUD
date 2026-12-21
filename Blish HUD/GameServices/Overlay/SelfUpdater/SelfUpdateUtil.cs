@@ -18,9 +18,11 @@ namespace Blish_HUD.Overlay.SelfUpdater {
 
         private static readonly Logger Logger = Logger.GetLogger(typeof(SelfUpdateUtil));
 
-        private const string FILE_UNPACKZIP = "unpack.zip";
-        private const string FILE_EXE       = "Blish HUD.exe";
-        private const string FILE_EXEBACKUP = FILE_EXE + "__bak";
+        private const string FILE_UNPACKZIP    = "unpack.zip";
+        private const string FILE_EXE          = "Blish HUD.exe";
+        private const string FILE_EXEBACKUP    = FILE_EXE + "__bak";
+        private const string UPDATE_STAGINGDIR = "update";
+        private const string FILE_STAGEDUPDATE = "update.zip";
 
         private const int RESTART_DELAY       = 3;
         private const int SINGLEPROCESS_DELAY = 10;
@@ -49,7 +51,12 @@ namespace Blish_HUD.Overlay.SelfUpdater {
             try {
                 ApplyUpdateArchive(unpackPath, replaceExecutable: false);
                 DeleteFile(unpackPath);
-            } catch (UnauthorizedAccessException) {
+            } catch (UnauthorizedAccessException accessDeniedException) {
+                if (TryStartElevatedHelperForPendingUpdate(unpackPath, accessDeniedException)) {
+                    // The elevated helper will wait for this process to exit and complete the update.
+                    return (true, false);
+                }
+
                 Debug.Contingency.NotifyFileSaveAccessDenied(unpackPath, Strings.GameServices.Debug.ContingencyMessages.FileSaveAccessDenied_Action_ToUpdate);
             } catch (Exception ex) {
                 // Implement retry button.
@@ -58,6 +65,32 @@ namespace Blish_HUD.Overlay.SelfUpdater {
             }
 
             return (true, true);
+        }
+
+        private static bool TryStartElevatedHelperForPendingUpdate(string unpackPath, UnauthorizedAccessException originalException) {
+            if (SelfUpdateElevation.IsProcessElevated()) {
+                return false;
+            }
+
+            try {
+                string checksum = ComputeFileChecksum(unpackPath);
+
+                SelfUpdateElevation.StartElevatedUpdateHelper(unpackPath,
+                                                              checksum,
+                                                              Process.GetCurrentProcess().Id,
+                                                              EncodeRelaunchArguments(),
+                                                              relaunchElevated: false)?.Dispose();
+
+                Logger.Info("Started the elevated update helper to complete the pending update.");
+                return true;
+            } catch (Win32Exception ex) when (SelfUpdateElevation.IsElevationCanceled(ex)) {
+                Logger.Info("The user canceled the UAC prompt for the pending Blish HUD update.");
+                return false;
+            } catch (Exception helperException) {
+                Logger.Warn(helperException, "Failed to start the elevated update helper for the pending update.");
+                Logger.Warn(originalException, "The pending update could not write to the installation directory.");
+                return false;
+            }
         }
 
         public static int RunElevatedUpdate(ApplicationSettings settings) {
@@ -390,55 +423,169 @@ namespace Blish_HUD.Overlay.SelfUpdater {
         }
 
         public static async Task BeginUpdate(CoreVersionManifest coreVersionManifest, IProgress<string> progress = null) {
-            // Download the archive
-            Logger.Info($"Downloading version v{coreVersionManifest.Version} from {coreVersionManifest.Url}...");
-            progress?.Report(string.Format(coreVersionManifest.IsPrerelease 
-                                               ? Strings.GameServices.OverlayService.SelfUpdate_Progress_DownloadingPrereleaseArchive
-                                               : Strings.GameServices.OverlayService.SelfUpdate_Progress_DownloadingReleaseArchive,
-                                           coreVersionManifest.Version));
-            string unpackDestination = await coreVersionManifest.Url.DownloadFileAsync(Path.GetDirectoryName(Application.ExecutablePath), FILE_UNPACKZIP);
-            Logger.Info($"Finished downloading {unpackDestination}.");
+            string applicationDir    = Path.GetDirectoryName(Application.ExecutablePath);
+            string updateStagingDir  = GetUpdateStagingDirectory();
+            string stagedArchivePath = Path.Combine(updateStagingDir, FILE_STAGEDUPDATE);
+            bool   deleteStaged      = true;
 
-            // Verify the checksum
-            progress?.Report(Strings.GameServices.OverlayService.SelfUpdate_Progress_VerifyingChecksum);
-            VerifyArchiveChecksum(unpackDestination, coreVersionManifest.Checksum);
+            try {
+                Directory.CreateDirectory(updateStagingDir);
+                TryDeleteFile(stagedArchivePath);
 
-            // Extract out the EXE and then restart.
-            progress?.Report(Strings.GameServices.OverlayService.SelfUpdate_Progress_ExtractingExecutable);
+                // Download the archive into the user's profile so we do not need
+                // elevated permissions until we actually write to the installation.
+                Logger.Info($"Downloading version v{coreVersionManifest.Version} from {coreVersionManifest.Url}...");
+                progress?.Report(string.Format(coreVersionManifest.IsPrerelease
+                                                   ? Strings.GameServices.OverlayService.SelfUpdate_Progress_DownloadingPrereleaseArchive
+                                                   : Strings.GameServices.OverlayService.SelfUpdate_Progress_DownloadingReleaseArchive,
+                                               coreVersionManifest.Version));
+                await coreVersionManifest.Url.DownloadFileAsync(updateStagingDir, FILE_STAGEDUPDATE);
+                Logger.Info($"Finished downloading {stagedArchivePath}.");
 
-            string currentPath = Path.GetDirectoryName(Application.ExecutablePath);
-            string currentName = Path.GetFileName(Application.ExecutablePath);
+                // Verify the checksum
+                progress?.Report(Strings.GameServices.OverlayService.SelfUpdate_Progress_VerifyingChecksum);
+                VerifyArchiveChecksum(stagedArchivePath, coreVersionManifest.Checksum);
 
-            string exeBackupPath = Path.Combine(currentPath, FILE_EXEBACKUP);
-
-            if (File.Exists(exeBackupPath)) {
-                File.Delete(exeBackupPath);
-            }
-
-            File.Move(Path.Combine(currentPath, currentName), exeBackupPath);
-
-            using (var unpackStream = File.OpenRead(unpackDestination))
-            using (var unpacker = new ZipArchive(unpackStream, ZipArchiveMode.Read)) {
-                var entries = GetValidatedFileEntries(unpacker, currentPath).ToList();
-                var exeEntry = entries.FirstOrDefault(entry => string.Equals(entry.Name, FILE_EXE, StringComparison.OrdinalIgnoreCase));
-
-                if (exeEntry == null) {
-                    throw new InvalidDataException($"The update archive did not contain '{FILE_EXE}'.");
+                if (CanWriteToInstallDirectory(applicationDir)) {
+                    try {
+                        await InstallUpdateInPlace(applicationDir, stagedArchivePath, progress);
+                        return;
+                    } catch (UnauthorizedAccessException ex) when (!SelfUpdateElevation.IsProcessElevated()) {
+                        Logger.Warn(ex, "The update could not write to the installation directory. Retrying with administrator permissions.");
+                    }
                 }
 
-                exeEntry.ExtractToFile(Path.Combine(currentPath, currentName), true);
-            }
-
-            if (progress != null) {
-                for (int i = RESTART_DELAY; i > 0; i--) {
-                    progress.Report(string.Format(Strings.GameServices.OverlayService.SelfUpdate_Progress_RestartingIn, TimeSpan.FromSeconds(i).Humanize()));
-                    await Task.Delay(1000);
+                if (SelfUpdateElevation.IsProcessElevated()) {
+                    throw new UnauthorizedAccessException(string.Format(Strings.GameServices.OverlayService.SelfUpdate_Error_InstallDirectoryAccessDenied, applicationDir));
                 }
 
-                progress.Report(Strings.GameServices.OverlayService.SelfUpdate_Progress_Restarting);
+                progress?.Report(Strings.GameServices.OverlayService.SelfUpdate_Progress_RequestingElevation);
+
+                try {
+                    SelfUpdateElevation.StartElevatedUpdateHelper(stagedArchivePath,
+                                                                  coreVersionManifest.Checksum,
+                                                                  Process.GetCurrentProcess().Id,
+                                                                  EncodeRelaunchArguments(),
+                                                                  relaunchElevated: false)?.Dispose();
+                } catch (Win32Exception ex) when (SelfUpdateElevation.IsElevationCanceled(ex)) {
+                    Logger.Info("The user canceled the UAC prompt for the Blish HUD update.");
+                    throw new Exception(Strings.GameServices.OverlayService.SelfUpdate_Error_AdministratorPermissionRequired);
+                }
+
+                deleteStaged = false;
+
+                // The elevated helper will wait for this process to exit, apply the update,
+                // and then relaunch Blish HUD with the same non-elevated privileges.
+                Program.RestartOnExit = false;
+                GameService.Overlay.Exit();
+            } finally {
+                if (deleteStaged) {
+                    TryDeleteFile(stagedArchivePath);
+                }
+            }
+        }
+
+        private static async Task InstallUpdateInPlace(string applicationDir, string stagedArchivePath, IProgress<string> progress) {
+            string unpackPath           = Path.Combine(applicationDir, FILE_UNPACKZIP);
+            string executablePath       = Path.Combine(applicationDir, Path.GetFileName(Application.ExecutablePath));
+            string executableBackupPath = Path.Combine(applicationDir, FILE_EXEBACKUP);
+            bool   copiedArchive        = false;
+            bool   executableMoved      = false;
+
+            try {
+                WithRetry(() => File.Copy(stagedArchivePath, unpackPath, true));
+                copiedArchive = true;
+
+                // Extract out the EXE and then restart.
+                progress?.Report(Strings.GameServices.OverlayService.SelfUpdate_Progress_ExtractingExecutable);
+
+                DeleteFile(executableBackupPath);
+
+                WithRetry(() => File.Move(executablePath, executableBackupPath));
+                executableMoved = true;
+
+                using (var unpackStream = File.OpenRead(stagedArchivePath))
+                using (var unpacker = new ZipArchive(unpackStream, ZipArchiveMode.Read)) {
+                    var entries = GetValidatedFileEntries(unpacker, applicationDir).ToList();
+                    var exeEntry = entries.FirstOrDefault(entry => string.Equals(entry.Name, FILE_EXE, StringComparison.OrdinalIgnoreCase));
+
+                    if (exeEntry == null) {
+                        throw new InvalidDataException($"The update archive did not contain '{FILE_EXE}'.");
+                    }
+
+                    WithRetry(() => exeEntry.ExtractToFile(executablePath, true));
+                }
+
+                executableMoved = false;
+            } catch {
+                if (executableMoved) {
+                    try {
+                        TryDeleteFile(executablePath);
+
+                        if (File.Exists(executableBackupPath)) {
+                            File.Move(executableBackupPath, executablePath);
+                        }
+                    } catch (Exception restoreException) {
+                        Logger.Warn(restoreException, "Failed to restore the previous Blish HUD executable after a failed update.");
+                    }
+                }
+
+                if (copiedArchive) {
+                    TryDeleteFile(unpackPath);
+                }
+
+                throw;
             }
 
+            await RestartAfterDelay(progress);
             GameService.Overlay.Restart();
+        }
+
+        private static async Task RestartAfterDelay(IProgress<string> progress) {
+            if (progress == null) {
+                return;
+            }
+
+            for (int i = RESTART_DELAY; i > 0; i--) {
+                progress.Report(string.Format(Strings.GameServices.OverlayService.SelfUpdate_Progress_RestartingIn, TimeSpan.FromSeconds(i).Humanize()));
+                await Task.Delay(1000);
+            }
+
+            progress.Report(Strings.GameServices.OverlayService.SelfUpdate_Progress_Restarting);
+        }
+
+        private static bool CanWriteToInstallDirectory(string applicationDir) {
+            string probePath = Path.Combine(applicationDir, $".blishhud-update-probe-{Guid.NewGuid():N}");
+            bool   created   = false;
+
+            try {
+                using (var stream = new FileStream(probePath, FileMode.CreateNew, FileAccess.Write, FileShare.None)) {
+                    stream.WriteByte(0);
+                }
+
+                created = true;
+                File.Delete(probePath);
+                return true;
+            } catch (UnauthorizedAccessException) {
+                return false;
+            } catch (IOException) {
+                // Let the actual update report IO errors (disk full, etc.) instead of prompting for elevation.
+                return true;
+            } finally {
+                if (created) {
+                    TryDeleteFile(probePath);
+                }
+            }
+        }
+
+        private static string GetUpdateStagingDirectory() {
+            string localApplicationData = Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData, Environment.SpecialFolderOption.DoNotVerify);
+
+            if (string.IsNullOrEmpty(localApplicationData)) {
+                localApplicationData = Path.GetTempPath();
+            }
+
+            return Path.Combine(localApplicationData, "Blish HUD", UPDATE_STAGINGDIR);
         }
 
     }
