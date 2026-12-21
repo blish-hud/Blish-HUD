@@ -245,16 +245,6 @@ namespace Blish_HUD {
         ]
         public string UpdateRelaunchArguments { get; private set; }
 
-        public const string OPTION_UPDATERELAUNCHELEVATED = "updaterelaunchelevated";
-        /// <summary>
-        /// Indicates that the previous Blish HUD process was elevated and the relaunch should remain elevated.
-        /// </summary>
-        [
-            Option(OPTION_UPDATERELAUNCHELEVATED),
-            Help("Used internally by the elevated self-update helper.")
-        ]
-        public bool UpdateRelaunchElevated { get; private set; }
-
         #endregion
 
     }

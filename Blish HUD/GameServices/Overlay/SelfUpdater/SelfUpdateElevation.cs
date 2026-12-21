@@ -43,7 +43,7 @@ namespace Blish_HUD.Overlay.SelfUpdater {
             return exception?.NativeErrorCode == ERROR_CANCELLED;
         }
 
-        public static Process StartElevatedUpdateHelper(string archivePath, string checksum, int waitPid, string encodedRelaunchArguments, bool relaunchElevated) {
+        public static Process StartElevatedUpdateHelper(string archivePath, string checksum, int waitPid, string encodedRelaunchArguments) {
             string applicationPath = System.Windows.Forms.Application.ExecutablePath;
             string workingDirectory = Path.GetDirectoryName(applicationPath);
 
@@ -62,10 +62,6 @@ namespace Blish_HUD.Overlay.SelfUpdater {
                 arguments.Add(encodedRelaunchArguments);
             }
 
-            if (relaunchElevated) {
-                arguments.Add($"--{ApplicationSettings.OPTION_UPDATERELAUNCHELEVATED}");
-            }
-
             var startInfo = new ProcessStartInfo {
                 FileName         = applicationPath,
                 Arguments        = string.Join(" ", arguments),
@@ -77,22 +73,8 @@ namespace Blish_HUD.Overlay.SelfUpdater {
             return Process.Start(startInfo);
         }
 
-        public static void Relaunch(string executablePath, string arguments, string workingDirectory, bool elevated) {
-            arguments ??= string.Empty;
-
-            if (elevated) {
-                var startInfo = new ProcessStartInfo {
-                    FileName         = executablePath,
-                    Arguments        = arguments,
-                    WorkingDirectory = workingDirectory,
-                    UseShellExecute  = false
-                };
-
-                Process.Start(startInfo)?.Dispose();
-                return;
-            }
-
-            RelaunchDeElevated(executablePath, arguments, workingDirectory);
+        public static void Relaunch(string executablePath, string arguments, string workingDirectory) {
+            RelaunchDeElevated(executablePath, arguments ?? string.Empty, workingDirectory);
         }
 
         private static void RelaunchDeElevated(string executablePath, string arguments, string workingDirectory) {

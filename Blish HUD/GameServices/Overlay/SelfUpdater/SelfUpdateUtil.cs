@@ -5,6 +5,7 @@ using System.Diagnostics;
 using System.IO;
 using System.IO.Compression;
 using System.Linq;
+using System.Net;
 using System.Security.Cryptography;
 using System.Text;
 using System.Threading.Tasks;
@@ -23,6 +24,7 @@ namespace Blish_HUD.Overlay.SelfUpdater {
         private const string FILE_EXEBACKUP    = FILE_EXE + "__bak";
         private const string UPDATE_STAGINGDIR = "update";
         private const string FILE_STAGEDUPDATE = "update.zip";
+        private const string OFFICIAL_UPDATE_MANIFEST_URL = "https://versions.blishhud.com/all.json?cv=0.0.0";
 
         private const int RESTART_DELAY       = 3;
         private const int SINGLEPROCESS_DELAY = 10;
@@ -78,8 +80,7 @@ namespace Blish_HUD.Overlay.SelfUpdater {
                 SelfUpdateElevation.StartElevatedUpdateHelper(unpackPath,
                                                               checksum,
                                                               Process.GetCurrentProcess().Id,
-                                                              EncodeRelaunchArguments(),
-                                                              relaunchElevated: false)?.Dispose();
+                                                              EncodeRelaunchArguments())?.Dispose();
 
                 Logger.Info("Started the elevated update helper to complete the pending update.");
                 return true;
@@ -123,6 +124,7 @@ namespace Blish_HUD.Overlay.SelfUpdater {
                 }
 
                 VerifyArchiveChecksum(archivePath, settings.UpdateChecksum);
+                VerifyArchiveMatchesOfficialRelease(settings.UpdateChecksum);
                 ApplyUpdateArchive(archivePath, replaceExecutable: true);
                 TryDeleteFile(Path.Combine(applicationDir, FILE_UNPACKZIP));
                 updateSucceeded = true;
@@ -136,7 +138,7 @@ namespace Blish_HUD.Overlay.SelfUpdater {
 
             try {
                 string relaunchArguments = DecodeRelaunchArguments(settings.UpdateRelaunchArguments);
-                SelfUpdateElevation.Relaunch(executablePath, relaunchArguments, applicationDir, settings.UpdateRelaunchElevated);
+                SelfUpdateElevation.Relaunch(executablePath, relaunchArguments, applicationDir);
             } catch (Exception ex) {
                 Logger.Warn(ex, "Failed to relaunch Blish HUD after the elevated update.");
                 ShowUpdateHelperError(Strings.GameServices.OverlayService.SelfUpdate_ElevatedUpdate_RelaunchFailed_Title,
@@ -398,6 +400,22 @@ namespace Blish_HUD.Overlay.SelfUpdater {
             Logger.Info($"Found the expected checksum '{expectedChecksum}'.");
         }
 
+        private static void VerifyArchiveMatchesOfficialRelease(string checksum) {
+            try {
+                ServicePointManager.SecurityProtocol |= SecurityProtocolType.Tls12;
+
+                CoreVersionManifest[] manifests = OFFICIAL_UPDATE_MANIFEST_URL.GetJsonAsync<CoreVersionManifest[]>().GetAwaiter().GetResult();
+
+                if (manifests == null || !manifests.Any(manifest => string.Equals(manifest.Checksum, checksum, StringComparison.OrdinalIgnoreCase))) {
+                    throw new InvalidDataException("The update archive did not match a published Blish HUD release.");
+                }
+            } catch (InvalidDataException) {
+                throw;
+            } catch (Exception ex) {
+                throw new InvalidOperationException("Could not verify the update against the published Blish HUD release list.", ex);
+            }
+        }
+
         private static string EncodeRelaunchArguments() {
             string[] launchArguments = Environment.GetCommandLineArgs().Skip(1).ToArray();
             string   json            = JsonConvert.SerializeObject(launchArguments);
@@ -465,8 +483,7 @@ namespace Blish_HUD.Overlay.SelfUpdater {
                     SelfUpdateElevation.StartElevatedUpdateHelper(stagedArchivePath,
                                                                   coreVersionManifest.Checksum,
                                                                   Process.GetCurrentProcess().Id,
-                                                                  EncodeRelaunchArguments(),
-                                                                  relaunchElevated: false)?.Dispose();
+                                                                  EncodeRelaunchArguments())?.Dispose();
                 } catch (Win32Exception ex) when (SelfUpdateElevation.IsElevationCanceled(ex)) {
                     Logger.Info("The user canceled the UAC prompt for the Blish HUD update.");
                     throw new Exception(Strings.GameServices.OverlayService.SelfUpdate_Error_AdministratorPermissionRequired);
