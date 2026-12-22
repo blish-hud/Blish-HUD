@@ -1,5 +1,6 @@
 ﻿using Microsoft.Xna.Framework;
 using Microsoft.Xna.Framework.Graphics;
+using Microsoft.Xna.Framework.Input;
 using System.Collections.Generic;
 using System.Collections.ObjectModel;
 using System.Linq;
@@ -166,6 +167,28 @@ namespace Blish_HUD.Controls {
             }
         }
 
+        private static float _toolbarOpacity = 1f;
+        private static bool _toolbarHidden;
+
+        // Mumble signals map opening before the native fade and map closing
+        // only after it. Some cinematics pause Mumble without opening the map.
+        internal static void UpdateGameVisibility(bool mapOpen, bool hudHidden, double tickAgeMs, double elapsedMs) {
+            bool paused = tickAgeMs >= 150;
+            bool hidden = mapOpen || hudHidden || paused;
+
+            if (hudHidden || paused) {
+                _toolbarOpacity = 0f;
+            } else if (mapOpen) {
+                _toolbarOpacity = (float)System.Math.Max(0, _toolbarOpacity - elapsedMs / 530);
+            } else {
+                _toolbarOpacity = (float)System.Math.Min(1, _toolbarOpacity + elapsedMs / 90);
+            }
+
+            if (_toolbarHidden == hidden) return;
+            _toolbarHidden = hidden;
+            if (hidden && Input.Mouse.ActiveControl is CornerIcon) Input.Mouse.RecalculateActiveControl();
+        }
+
         public static void UpdateCornerIconDynamicHUDCombatState() {
             UpdateCornerIconsDynamicHUDVisibility();
         }
@@ -229,12 +252,41 @@ namespace Blish_HUD.Controls {
 
         /// <inheritdoc />
         protected override CaptureType CapturesInput() {
-            return _isBlishMenu && !this.DynamicHide ? CaptureType.None : base.CapturesInput();
+            return _toolbarHidden || (_isBlishMenu && !this.DynamicHide) ? CaptureType.None : base.CapturesInput();
+        }
+
+        /// <inheritdoc />
+        public override Control TriggerMouseInput(MouseEventType mouseEventType, MouseState ms) {
+            // A module can override CapturesInput independently of the toolbar.
+            return _toolbarHidden ? null : base.TriggerMouseInput(mouseEventType, ms);
+        }
+
+        /// <inheritdoc />
+        public override void Draw(SpriteBatch spriteBatch, Rectangle drawBounds, Rectangle scissor) {
+            if (_toolbarOpacity <= 0f) return;
+
+            // Apply the fade to custom icon painting as well. Preserve the
+            // module's own opacity and any concurrent Dynamic HUD animation.
+            float original = _opacity;
+            try {
+                _opacity *= _toolbarOpacity;
+                base.Draw(spriteBatch, drawBounds, scissor);
+            } finally {
+                _opacity = original;
+            }
         }
 
         /// <inheritdoc />
         public override void DoUpdate(GameTime gameTime) {
             base.DoUpdate(gameTime);
+            if (_toolbarHidden) {
+                _wasInteractive = false;
+                if (_mouseOver) {
+                    _mouseOver = false;
+                    OnMouseLeft(new MouseEventArgs(MouseEventType.MouseLeft));
+                }
+                return;
+            }
             if (!_isBlishMenu || !this.DynamicHide) return;
 
             var mouse = Input.Mouse;
@@ -256,7 +308,7 @@ namespace Blish_HUD.Controls {
         }
 
         private void BeginMenuPress(MouseEventType release) {
-            if (!_isBlishMenu || !this.Enabled || !this.DynamicHide || (uint)this.RelativeMousePosition.Y >= ICON_SIZE) return;
+            if (_toolbarHidden || !_isBlishMenu || !this.Enabled || !this.DynamicHide || (uint)this.RelativeMousePosition.Y >= ICON_SIZE) return;
 
             _pressedUntil = release;
             // A quick tap can finish between draws. Keep one frame of feedback.

@@ -438,6 +438,14 @@ namespace Blish_HUD {
 
             HandleEnqueuedUpdates(gameTime);
 
+            var arc = GameService.ArcDpsV2;
+            var mumble = GameService.Gw2Mumble;
+            bool linked = GameIntegration.Gw2Instance.Gw2IsRunning && mumble.Tick != 0;
+            CornerIcon.UpdateGameVisibility(linked && mumble.UI.IsMapOpen,
+                                            arc != null && arc.Running && !arc.HudIsActive,
+                                            linked ? mumble.TimeSinceTick.TotalMilliseconds : 0,
+                                            gameTime.ElapsedGameTime.TotalMilliseconds);
+
             if (GameIntegration.Gw2Instance.IsInGame) {
                 int offset = /* Offset +1 if Chinese client */ (GameIntegration.ClientType.ClientType == Gw2ClientContext.ClientType.Chinese ? 1 : 0)
                            + /* Offset +1 if running TacO   */ (GameIntegration.TacO.TacOIsRunning ? 1 : 0)
