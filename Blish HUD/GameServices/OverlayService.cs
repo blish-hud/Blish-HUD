@@ -380,7 +380,7 @@ namespace Blish_HUD {
         private static string MenuIconName => $"{Strings.Common.BlishHUD}\n\n{Strings.GameServices.InputService.Input_Mouse2}: {Strings.Common.Hint_MoreOptions}";
 
         private void BuildCornerIcon() {
-            this.BlishMenuIcon = new CornerIcon(idleOpacity: 0.38f, slotWidth: 36) {
+            this.BlishMenuIcon = new CornerIcon(isBlishMenu: true) {
                 Icon      = Content.GetTexture("logo"),
                 HoverIcon = Content.GetTexture("logo-big"),
                 IconName  = MenuIconName,
@@ -392,7 +392,7 @@ namespace Blish_HUD {
             _ = new MenuIconTooltipText(this.BlishMenuIcon) { Parent = this.BlishMenuIcon.Tooltip };
             this.BlishMenuIcon.Menu = new ContextMenuStrip(GetOverlayContextMenuItems);
 
-            this.BlishMenuIcon.LeftMouseButtonReleased += delegate {
+            this.BlishMenuIcon.Click += delegate {
                 this.BlishHudWindow.ToggleWindow();
             };
         }
@@ -444,7 +444,7 @@ namespace Blish_HUD {
                            + /* Offset +1 if SOTO released  */ (_sotoIsLive ? 1 : 0)
                            + /* Offset +1 if HoM icon live  */ (_hallOfMonumentsIconIsLive ? 1 : 0);
 
-                CornerIcon.LeftOffset = offset * 35; // 31 / 0.897 = 34.56 🙃
+                CornerIcon.LeftOffset = CornerIcon.MenuOffset(offset);
             }
         }
 

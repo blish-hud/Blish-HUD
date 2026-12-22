@@ -24,18 +24,24 @@ namespace Blish_HUD.Controls {
         private static ObservableCollection<CornerIcon> CornerIcons { get; }
 
         private readonly Rectangle _iconBounds;
-        private readonly int _slotWidth;
 
-        private const int ICON_POSITION = 10;
-        private const int ICON_SIZE     = 30;
+        private const int   ICON_POSITION = 10;
+        private const int   ICON_SIZE     = 30;
 
-        private bool IsBlishMenu => this == GameService.Overlay.BlishMenuIcon;
+        // Three native toolbar slots span 100 logical units. Round the total
+        // offset once so additional slots don't accumulate a spacing error.
+        internal static int MenuOffset(int slots) => (slots * 100 + 1) / 3;
+
+        private readonly bool _isBlishMenu;
+        private int SlotWidth => _isBlishMenu ? MenuOffset(1) : ICON_SIZE;
+        private float IdleOpacity => _isBlishMenu ? 0.38f : 0.6f;
+
         private MouseEventType? _pressedUntil;
         private bool _pressPending;
-        private readonly float _idleOpacity;
+        private bool _wasInteractive;
         private float _hoverTrans;
         public float HoverTrans {
-            get => this.Enabled ? _hoverTrans : _idleOpacity;
+            get => this.Enabled ? _hoverTrans : IdleOpacity;
             set => SetProperty(ref _hoverTrans, value);
         }
 
@@ -43,8 +49,8 @@ namespace Blish_HUD.Controls {
         public bool MouseInHouse {
             get => _mouseInHouse;
             set {
-                if (SetProperty(ref _mouseInHouse, value) && (this.DynamicHide || !this.IsBlishMenu)) {
-                    Animation.Tweener.Tween(this, new { HoverTrans = (this.MouseInHouse ? 1f : _idleOpacity) }, 0.45f);
+                if (SetProperty(ref _mouseInHouse, value)) {
+                    Animation.Tweener.Tween(this, new { HoverTrans = (this.MouseInHouse ? 1f : IdleOpacity) }, 0.45f);
                 }
             }
         }
@@ -54,9 +60,12 @@ namespace Blish_HUD.Controls {
             get => _dynamicHide;
             set {
                 if (SetProperty(ref _dynamicHide, value)) {
-                    if (!value) CancelPress();
-                    float shownOpacity = this.MouseInHouse && this.IsBlishMenu ? 1f : _idleOpacity;
-                    Animation.Tweener.Tween(this, new { HoverTrans = (this.DynamicHide ? shownOpacity : 0.0f) }, (this.DynamicHide ? 0.55f : 0.65f)).OnBegin(() => {
+                    if (_isBlishMenu) {
+                        FadeMenu(value);
+                        return;
+                    }
+
+                    Animation.Tweener.Tween(this, new { HoverTrans = (this.DynamicHide ? IdleOpacity : 0.0f) }, (this.DynamicHide ? 0.55f : 0.65f)).OnBegin(() => {
                         if (this.DynamicHide) this.Visible = true;
                     }).OnComplete(() => {
                         if (!this.DynamicHide) this.Visible = false;
@@ -123,32 +132,22 @@ namespace Blish_HUD.Controls {
             CornerIcons = new ObservableCollection<CornerIcon>();
 
             CornerIcons.CollectionChanged += delegate { UpdateCornerIconPositions(); };
-
-            // The context menu opens on right-button down and may receive the release.
+            
+            // The context menu may receive the release after a right-button press.
             Input.Mouse.LeftMouseButtonReleased  += ReleaseMenuPress;
             Input.Mouse.RightMouseButtonReleased += ReleaseMenuPress;
-            
-            GameService.Input.Mouse.MouseMoved += (sender, e) => {
-                CornerIcon[] cornerIcons = null;
 
+            GameService.Input.Mouse.MouseMoved += (sender, e) => {
+                CornerIcon[] cornerIcons;
                 lock (CornerIcons) {
                     cornerIcons = CornerIcons.ToArray();
                 }
 
-                // Mouse.Position is already in logical units. Keep the golem lit
-                // across the native menu and any adjacent Blish icon.
-                var mouse = Input.Mouse;
-                int menuWidth = ICON_SIZE * ICON_POSITION + LeftOffset;
-                bool highlightGolem = mouse.CursorIsVisible && (uint)mouse.Position.Y < ICON_SIZE
-                    && ((uint)mouse.Position.X < menuWidth || mouse.ActiveControl is CornerIcon);
-
-                // Preserve the existing hover region for third-party icons.
-                var scaledMousePos = mouse.Position.ScaleToUi();
-                bool highlightModules = scaledMousePos.Y < ICON_SIZE && scaledMousePos.X < menuWidth;
+                // Keep the existing hover region for module icons.
+                var scaledMousePos = Input.Mouse.State.Position.ScaleToUi();
+                bool overMenu = scaledMousePos.Y < ICON_SIZE && scaledMousePos.X < ICON_SIZE * ICON_POSITION + LeftOffset;
                 foreach (var cornerIcon in cornerIcons) {
-                    cornerIcon.MouseInHouse = cornerIcon.IsBlishMenu
-                        ? highlightGolem
-                        : highlightModules;
+                    if (!cornerIcon._isBlishMenu) cornerIcon.MouseInHouse = overMenu;
                 }
             };
 
@@ -159,14 +158,11 @@ namespace Blish_HUD.Controls {
         private static void UpdateCornerIconPositions() {
             List<CornerIcon> sortedIcons = CornerIcons.OrderByDescending((cornerIcon) => cornerIcon.Priority).ToList();
 
-            if (sortedIcons.Count == 0) return;
+            int horizontalOffset = ICON_SIZE * ICON_POSITION + LeftOffset;
 
-            // Center the golem on the original menu position and share the
-            // added space equally between its two sides.
-            int left = ICON_SIZE * ICON_POSITION + LeftOffset - sortedIcons[0]._iconBounds.X;
             foreach (var icon in sortedIcons) {
-                icon.Location = new Point(left, 0);
-                left += icon._slotWidth;
+                icon.Location = new Point(horizontalOffset, 0);
+                horizontalOffset += icon.SlotWidth;
             }
         }
 
@@ -186,16 +182,16 @@ namespace Blish_HUD.Controls {
             }
         }
 
-        public CornerIcon() : this(0.6f) { }
+        public CornerIcon() : this(isBlishMenu: false) { }
 
-        internal CornerIcon(float idleOpacity, int slotWidth = ICON_SIZE) {
-            _slotWidth  = slotWidth;
-            _iconBounds = new Rectangle((slotWidth - ICON_SIZE) / 2, 0, ICON_SIZE, ICON_SIZE);
-            _idleOpacity = idleOpacity;
-            _hoverTrans  = idleOpacity;
+        internal CornerIcon(bool isBlishMenu) {
+            _isBlishMenu = isBlishMenu;
+            _hoverTrans = IdleOpacity;
+            // The stock golem sits slightly high in its transparent margins.
+            _iconBounds = new Rectangle((SlotWidth - ICON_SIZE) / 2, isBlishMenu ? 1 : 0, ICON_SIZE, ICON_SIZE);
 
             this.Parent = Graphics.SpriteScreen;
-            this.Size   = new Point(_slotWidth, ICON_SIZE);
+            this.Size   = new Point(SlotWidth, ICON_SIZE);
             this.DynamicHide = true;
 
             lock (CornerIcons) {
@@ -214,8 +210,53 @@ namespace Blish_HUD.Controls {
             _hoverIcon = hoverIcon;
         }
 
+        // Fade the whole control independently of the hover tween. This also
+        // fades the large hover texture when the pointer stays over the menu.
+        private void FadeMenu(bool show) {
+            if (show) {
+                this.Visible = true;
+            } else {
+                CancelPress();
+                _wasInteractive = false;
+                if (Input.Mouse.ActiveControl == this) Input.Mouse.RecalculateActiveControl();
+            }
+
+            Animation.Tweener.Tween(this, new { Opacity = show ? 1f : 0f }, show ? 0.55f : 0.65f)
+                     .OnComplete(() => {
+                         if (!this.DynamicHide) this.Visible = false;
+                     });
+        }
+
+        /// <inheritdoc />
+        protected override CaptureType CapturesInput() {
+            return _isBlishMenu && !this.DynamicHide ? CaptureType.None : base.CapturesInput();
+        }
+
+        /// <inheritdoc />
+        public override void DoUpdate(GameTime gameTime) {
+            base.DoUpdate(gameTime);
+            if (!_isBlishMenu || !this.DynamicHide) return;
+
+            var mouse = Input.Mouse;
+            // Mouse.Position is already in logical UI units.
+            int menuWidth = ICON_SIZE * ICON_POSITION + LeftOffset;
+            int x = mouse.Position.X;
+            bool inRow = (uint)mouse.Position.Y < ICON_SIZE;
+            bool interactive = mouse.CursorIsVisible && GameService.GameIntegration.Gw2Instance.Gw2HasFocus;
+            if (!interactive) {
+                CancelPress();
+            } else if (!_wasInteractive && mouse.ActiveControl == null && inRow
+                       && x >= menuWidth && x < menuWidth + SlotWidth + (CornerIcons.Count - 1) * ICON_SIZE) {
+                // The menu or a neighboring icon can return under a stationary pointer.
+                mouse.RecalculateActiveControl();
+            }
+            _wasInteractive = interactive;
+
+            this.MouseInHouse = interactive && inRow && ((x >= 0 && x < menuWidth) || mouse.ActiveControl is CornerIcon);
+        }
+
         private void BeginMenuPress(MouseEventType release) {
-            if (!this.IsBlishMenu || !this.Enabled || !this.DynamicHide || (uint)this.RelativeMousePosition.Y >= ICON_SIZE) return;
+            if (!_isBlishMenu || !this.Enabled || !this.DynamicHide || (uint)this.RelativeMousePosition.Y >= ICON_SIZE) return;
 
             _pressedUntil = release;
             // A quick tap can finish between draws. Keep one frame of feedback.
@@ -262,12 +303,12 @@ namespace Blish_HUD.Controls {
         /// <inheritdoc />
         public override void RecalculateLayout() {
             _isLoading = !string.IsNullOrEmpty(_loadingMessage);
-            _size = new Point(_slotWidth, _isLoading ? ICON_SIZE * 2 : ICON_SIZE);
+            _size = new Point(SlotWidth, _isLoading ? ICON_SIZE * 2 : ICON_SIZE);
         }
 
         /// <inheritdoc />
         protected override void OnMouseMoved(MouseEventArgs e) {
-            if (_isLoading && _mouseOver && this.RelativeMousePosition.Y >= _iconBounds.Bottom) {
+            if (_isLoading && _mouseOver && this.RelativeMousePosition.Y >= ICON_SIZE) {
                 this.BasicTooltipText = _loadingMessage;
             } else if (this.Tooltip == null) {
                 this.BasicTooltipText = _iconName;
@@ -281,10 +322,9 @@ namespace Blish_HUD.Controls {
         protected override void Paint(SpriteBatch spriteBatch, Rectangle bounds) {
             if (_icon == null) return;
 
-            bool hovered = this.MouseOver && this.RelativeMousePosition.Y <= _iconBounds.Bottom && this.Enabled;
-            if ((_pressedUntil.HasValue || _pressPending) && (!hovered || !Input.Mouse.CursorIsVisible || !GameService.GameIntegration.Gw2Instance.Gw2HasFocus)) {
-                CancelPress();
-            }
+            bool hovered = this.MouseOver && this.RelativeMousePosition.Y <= ICON_SIZE && this.Enabled;
+            if (_isBlishMenu && this.DynamicHide && (!_wasInteractive || Input.Mouse.ActiveControl != this)) hovered = false;
+            if (!hovered && (_pressedUntil.HasValue || _pressPending)) CancelPress();
 
             if (_pressedUntil.HasValue || _pressPending) {
                 spriteBatch.DrawOnCtrl(this, _icon, _iconBounds, new Color(215, 215, 215));
