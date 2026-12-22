@@ -323,6 +323,15 @@ namespace Blish_HUD.Strings.GameServices {
         }
         
         /// <summary>
+        ///   Looks up a localized string similar to Updating requires administrator privileges because Blish HUD is installed in a restricted directory. You will be asked for administrator access when you press Update.
+        /// </summary>
+        internal static string SelfUpdate_AdministratorRequiredNotice {
+            get {
+                return ResourceManager.GetString("SelfUpdate_AdministratorRequiredNotice", resourceCulture);
+            }
+        }
+        
+        /// <summary>
         ///   Looks up a localized string similar to Requesting administrator permissions....
         /// </summary>
         internal static string SelfUpdate_Progress_RequestingElevation {

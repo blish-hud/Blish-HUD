@@ -24,9 +24,12 @@ namespace Blish_HUD.Overlay.SelfUpdater.Controls {
 
         private readonly LoadingSpinner _loadingSpinner;
         private readonly Label          _lblProgressMessage;
+        private readonly Panel          _pnlElevationNotice;
 
         public SelfUpdateWindow(CoreVersionManifest newReleaseManifest, bool withBouncyChest = false) {
             _releaseManifest = newReleaseManifest;
+
+            bool requiresElevation = SelfUpdateUtil.UpdateRequiresElevation();
 
             this.Size          = _windowTexture.Bounds.Size;
             this.ContentRegion = new Rectangle(187, 82, 632, 824);
@@ -68,9 +71,9 @@ namespace Blish_HUD.Overlay.SelfUpdater.Controls {
             };
 
             var subLabel = new Label() {
-                Top                 = 324,
+                Top                 = 354,
                 Width               = this.ContentRegion.Width,
-                Height              = 82,
+                Height              = 52,
                 TextColor           = ContentService.Colors.Chardonnay,
                 Text                = string.Format(Strings.GameServices.OverlayService.SelfUpdate_ChangesInVersion, newReleaseManifest.Version.BaseAndPrerelease()),
                 Font                = GameService.Content.GetFont(ContentService.FontFace.Menomonia, ContentService.FontSize.Size24, ContentService.FontStyle.Regular),
@@ -82,7 +85,7 @@ namespace Blish_HUD.Overlay.SelfUpdater.Controls {
 
             _changePanel = new FlowPanel() {
                 Top       = subLabel.Bottom + 17,
-                Height    = 306,
+                Height    = requiresElevation ? 291 : 306,
                 Width     = 474,
                 Left      = this.ContentRegion.Width / 2 - 474 / 2,
                 Parent    = this,
@@ -131,7 +134,7 @@ namespace Blish_HUD.Overlay.SelfUpdater.Controls {
             CreateBodyLabel(bodyBuffer);
 
             _bttnUpdate = new StandardButton() {
-                Top    = _changePanel.Bottom + 32,
+                Top    = _changePanel.Bottom + (requiresElevation ? 22 : 32),
                 Width  = 128,
                 Text   = Strings.Common.Action_Update,
                 Left   = this.ContentRegion.Width / 2 - 128 / 2,
@@ -147,6 +150,34 @@ namespace Blish_HUD.Overlay.SelfUpdater.Controls {
                 BasicTooltipText = Strings.Common.Action_UpdateLater,
                 Parent           = this
             };
+
+            if (requiresElevation) {
+                const int noticeWidth = 600;
+
+                _pnlElevationNotice = new Panel() {
+                    Left            = this.ContentRegion.Width / 2 - noticeWidth / 2,
+                    Width           = noticeWidth,
+                    BackgroundColor = Color.FromNonPremultiplied(8, 10, 6, 240),
+                    Parent          = this
+                };
+
+                var elevationNoticeLabel = new Label() {
+                    Left                = 8,
+                    Top                 = 4,
+                    Width               = _pnlElevationNotice.Width - 16,
+                    AutoSizeHeight      = true,
+                    WrapText            = true,
+                    TextColor           = Control.StandardColors.Red,
+                    Font                = GameService.Content.DefaultFont16,
+                    HorizontalAlignment = HorizontalAlignment.Center,
+                    VerticalAlignment   = VerticalAlignment.Top,
+                    Text                = Strings.GameServices.OverlayService.SelfUpdate_AdministratorRequiredNotice,
+                    Parent              = _pnlElevationNotice
+                };
+
+                _pnlElevationNotice.Height = elevationNoticeLabel.Height + 8;
+                _pnlElevationNotice.Top    = _bttnUpdate.Bottom + 5;
+            }
 
             _loadingSpinner = new LoadingSpinner() {
                 Location = new Point(this.ContentRegion.Width / 2 - 32, _changePanel.Bottom - _changePanel.Height / 2 - 70),
@@ -200,6 +231,10 @@ namespace Blish_HUD.Overlay.SelfUpdater.Controls {
             _changePanel.Visible = showChanges;
             _bttnUpdate.Visible  = isPending;
             _bttnSkip.Visible    = isPending;
+
+            if (_pnlElevationNotice != null) {
+                _pnlElevationNotice.Visible = isPending;
+            }
 
             _lblProgressMessage.Visible = !showChanges;
             _loadingSpinner.Visible     = !isPending;

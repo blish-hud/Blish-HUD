@@ -575,6 +575,14 @@ namespace Blish_HUD.Overlay.SelfUpdater {
             progress.Report(Strings.GameServices.OverlayService.SelfUpdate_Progress_Restarting);
         }
 
+        internal static bool UpdateRequiresElevation() {
+            if (SelfUpdateElevation.IsProcessElevated()) {
+                return false;
+            }
+
+            return !CanWriteToInstallDirectory(Path.GetDirectoryName(Application.ExecutablePath));
+        }
+
         private static bool CanWriteToInstallDirectory(string applicationDir) {
             string probePath = Path.Combine(applicationDir, $".blishhud-update-probe-{Guid.NewGuid():N}");
             bool   created   = false;

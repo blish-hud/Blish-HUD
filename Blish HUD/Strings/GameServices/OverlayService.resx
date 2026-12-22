@@ -350,6 +350,9 @@ Blish HUD will try to start with the current installation.</value>
   <data name="SelfUpdate_ElevatedUpdate_RelaunchFailed_Title" xml:space="preserve">
     <value>Blish HUD Could Not Restart</value>
   </data>
+  <data name="SelfUpdate_AdministratorRequiredNotice" xml:space="preserve">
+    <value>Updating requires administrator privileges because Blish HUD is installed in a restricted directory. You will be asked for administrator access when you press Update.</value>
+  </data>
   <data name="SelfUpdate_Progress_RequestingElevation" xml:space="preserve">
     <value>Requesting administrator permissions...</value>
   </data>
