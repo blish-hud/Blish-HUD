@@ -7,7 +7,6 @@ using System.IO.Compression;
 using System.Linq;
 using System.Net;
 using System.Security.Cryptography;
-using System.Text;
 using System.Threading.Tasks;
 using System.Windows.Forms;
 using Flurl.Http;
@@ -97,13 +96,19 @@ namespace Blish_HUD.Overlay.SelfUpdater {
         public static int RunElevatedUpdate(ApplicationSettings settings) {
             string executablePath = Application.ExecutablePath;
             string applicationDir   = Path.GetDirectoryName(executablePath);
-            string archivePath      = settings.UpdateArchivePath;
+            string archivePath      = null;
             bool   updateSucceeded  = false;
 
             try {
                 if (!SelfUpdateElevation.IsProcessElevated()) {
                     throw new InvalidOperationException("The update helper must be run with administrator permissions.");
                 }
+
+                if (string.IsNullOrWhiteSpace(settings.UpdateArchivePath)) {
+                    throw new ArgumentException("No update archive was provided.");
+                }
+
+                archivePath = SelfUpdateElevation.DecodeOptionValue(settings.UpdateArchivePath);
 
                 if (string.IsNullOrWhiteSpace(archivePath)) {
                     throw new ArgumentException("No update archive was provided.");
@@ -418,8 +423,7 @@ namespace Blish_HUD.Overlay.SelfUpdater {
 
         private static string EncodeRelaunchArguments() {
             string[] launchArguments = Environment.GetCommandLineArgs().Skip(1).ToArray();
-            string   json            = JsonConvert.SerializeObject(launchArguments);
-            return Convert.ToBase64String(Encoding.UTF8.GetBytes(json));
+            return SelfUpdateElevation.EncodeOptionValue(JsonConvert.SerializeObject(launchArguments));
         }
 
         private static string DecodeRelaunchArguments(string encodedRelaunchArguments) {
@@ -428,7 +432,7 @@ namespace Blish_HUD.Overlay.SelfUpdater {
             }
 
             try {
-                string   json            = Encoding.UTF8.GetString(Convert.FromBase64String(encodedRelaunchArguments));
+                string   json            = SelfUpdateElevation.DecodeOptionValue(encodedRelaunchArguments);
                 string[] launchArguments = JsonConvert.DeserializeObject<string[]>(json) ?? Array.Empty<string>();
                 return string.Join(" ", launchArguments.Select(SelfUpdateElevation.QuoteArgument));
             } catch (Exception ex) {

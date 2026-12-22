@@ -50,7 +50,7 @@ namespace Blish_HUD.Overlay.SelfUpdater {
             var arguments = new List<string> {
                 $"--{ApplicationSettings.OPTION_UPDATEHELPER}",
                 $"--{ApplicationSettings.OPTION_UPDATEARCHIVE}",
-                QuoteArgument(archivePath),
+                EncodeOptionValue(archivePath),
                 $"--{ApplicationSettings.OPTION_UPDATECHECKSUM}",
                 checksum,
                 $"--{ApplicationSettings.OPTION_UPDATEWAITPID}",
@@ -292,6 +292,33 @@ namespace Blish_HUD.Overlay.SelfUpdater {
             } finally {
                 CloseHandle(token);
             }
+        }
+
+        internal static string EncodeOptionValue(string value) {
+            return Base64UrlEncode(Encoding.UTF8.GetBytes(value ?? string.Empty));
+        }
+
+        internal static string DecodeOptionValue(string encodedValue) {
+            return Encoding.UTF8.GetString(Base64UrlDecode(encodedValue ?? string.Empty));
+        }
+
+        private static string Base64UrlEncode(byte[] bytes) {
+            return Convert.ToBase64String(bytes).TrimEnd('=').Replace('+', '-').Replace('/', '_');
+        }
+
+        private static byte[] Base64UrlDecode(string value) {
+            string base64 = value.Replace('-', '+').Replace('_', '/');
+
+            switch (base64.Length % 4) {
+                case 2:
+                    base64 += "==";
+                    break;
+                case 3:
+                    base64 += "=";
+                    break;
+            }
+
+            return Convert.FromBase64String(base64);
         }
 
         public static string QuoteArgument(string argument) {
