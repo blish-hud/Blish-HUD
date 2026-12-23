@@ -327,4 +327,33 @@ participate in the conversation?</value>
   <data name="Setting_MuteIfNoGameAudio_DisplayName" xml:space="preserve">
     <value>Mute when Game is muted.</value>
   </data>
+  <data name="SelfUpdate_Error_AdministratorPermissionRequired" xml:space="preserve">
+    <value>Administrator permissions are required to update Blish HUD.</value>
+  </data>
+  <data name="SelfUpdate_Error_InstallDirectoryAccessDenied" xml:space="preserve">
+    <value>Blish HUD does not have permission to modify its installation folder:
+{0}</value>
+  </data>
+  <data name="SelfUpdate_ElevatedUpdateFailed_Description" xml:space="preserve">
+    <value>The update could not be completed:
+
+{0}
+
+Blish HUD will try to start with the current installation.</value>
+  </data>
+  <data name="SelfUpdate_ElevatedUpdateFailed_Title" xml:space="preserve">
+    <value>Blish HUD Update Failed</value>
+  </data>
+  <data name="SelfUpdate_ElevatedUpdate_RelaunchFailed_Description" xml:space="preserve">
+    <value>Blish HUD was updated, but it could not be restarted with your normal permissions. Please start Blish HUD manually.</value>
+  </data>
+  <data name="SelfUpdate_ElevatedUpdate_RelaunchFailed_Title" xml:space="preserve">
+    <value>Blish HUD Could Not Restart</value>
+  </data>
+  <data name="SelfUpdate_AdministratorRequiredNotice" xml:space="preserve">
+    <value>Updating requires administrator privileges because Blish HUD is installed in a restricted directory. You will be asked for administrator access when you press Update.</value>
+  </data>
+  <data name="SelfUpdate_Progress_RequestingElevation" xml:space="preserve">
+    <value>Requesting administrator permissions...</value>
+  </data>
 </root>
