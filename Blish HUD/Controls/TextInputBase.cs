@@ -880,6 +880,23 @@ namespace Blish_HUD.Controls {
             }
         }
 
+        protected void HandleMouseTripleClick() {
+            int lineStart = _cursorIndex;
+
+            while (lineStart > 0 && _text[lineStart - 1] != NEWLINE) {
+                lineStart--;
+            }
+
+            int lineEnd = _cursorIndex;
+
+            while (lineEnd < _text.Length && _text[lineEnd] != NEWLINE) {
+                lineEnd++;
+            }
+
+            this.SelectionStart = lineStart;
+            this.SelectionEnd   = lineEnd;
+        }
+
         protected void HandleMouseSelectionDrag(int newIndex) {
             UserSetCursorIndex(newIndex);
             this.SelectionEnd = newIndex;
@@ -904,7 +921,11 @@ namespace Blish_HUD.Controls {
         protected override void OnClick(MouseEventArgs e) {
             base.OnClick(e);
 
-            if (e.IsDoubleClick) HandleMouseDoubleClick();
+            if (e.IsTripleClick) {
+                HandleMouseTripleClick();
+            } else if (e.IsDoubleClick) {
+                HandleMouseDoubleClick();
+            }
 
             this.Focused = true;
         }
