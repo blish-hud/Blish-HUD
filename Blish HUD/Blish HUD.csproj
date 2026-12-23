@@ -250,8 +250,10 @@
     <PackageReference Include="NLog" Version="4.6.7" PrivateAssets="all" />
     <PackageReference Include="SemanticVersioning" Version="1.2.2" PrivateAssets="all" />
     <PackageReference Include="SpriteFontPlus" Version="0.9.2" />
-    <PackageReference Include="System.IdentityModel.Tokens.Jwt" Version="6.14.1" PrivateAssets="all" />
+    <PackageReference Include="System.IdentityModel.Tokens.Jwt" Version="6.35.1" PrivateAssets="all" />
     <PackageReference Include="System.Resources.Extensions" Version="6.0.0" />
+    <!-- Brought in via Gw2Sharp > System.Text.Json.  Referenced directly to use 5.0.1 and fix (https://github.com/advisories/GHSA-ghhp-997w-qr28). -->
+    <PackageReference Include="System.Text.Encodings.Web" Version="5.0.1" />
     <PackageReference Include="protobuf-net" Version="3.0.101" PrivateAssets="all" />
     <PackageReference Include="System.ComponentModel.Composition" Version="6.0.0" />
     <PackageReference Include="System.ServiceModel.Primitives" Version="4.9.0" />
