@@ -215,26 +215,6 @@ namespace Blish_HUD {
         ]
         public string UpdateArchivePath { get; private set; }
 
-        public const string OPTION_UPDATECHECKSUM = "updatechecksum";
-        /// <summary>
-        /// The expected SHA-256 checksum of the update archive for the elevated update helper.
-        /// </summary>
-        [
-            OptionParameter(OPTION_UPDATECHECKSUM),
-            Help("Used internally by the elevated self-update helper.")
-        ]
-        public string UpdateChecksum { get; private set; }
-
-        public const string OPTION_UPDATEWAITPID = "updatewaitpid";
-        /// <summary>
-        /// The process id the elevated update helper should wait on before updating.
-        /// </summary>
-        [
-            OptionParameter(OPTION_UPDATEWAITPID),
-            Help("Used internally by the elevated self-update helper.")
-        ]
-        public int? UpdateWaitPid { get; private set; }
-
         public const string OPTION_UPDATERELAUNCHARGS = "updaterelaunchargs";
         /// <summary>
         /// The original launch arguments (base64 encoded JSON) to reuse when relaunching Blish HUD.

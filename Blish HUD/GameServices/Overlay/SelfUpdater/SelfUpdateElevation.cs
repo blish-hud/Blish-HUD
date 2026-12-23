@@ -2,7 +2,6 @@ using System;
 using System.Collections.Generic;
 using System.ComponentModel;
 using System.Diagnostics;
-using System.Globalization;
 using System.IO;
 using System.Linq;
 using System.Runtime.InteropServices;
@@ -43,18 +42,14 @@ namespace Blish_HUD.Overlay.SelfUpdater {
             return exception?.NativeErrorCode == ERROR_CANCELLED;
         }
 
-        public static Process StartElevatedUpdateHelper(string archivePath, string checksum, int waitPid, string encodedRelaunchArguments) {
+        public static Process StartElevatedUpdateHelper(string archivePath, string encodedRelaunchArguments) {
             string applicationPath = System.Windows.Forms.Application.ExecutablePath;
             string workingDirectory = Path.GetDirectoryName(applicationPath);
 
             var arguments = new List<string> {
                 $"--{ApplicationSettings.OPTION_UPDATEHELPER}",
                 $"--{ApplicationSettings.OPTION_UPDATEARCHIVE}",
-                EncodeOptionValue(archivePath),
-                $"--{ApplicationSettings.OPTION_UPDATECHECKSUM}",
-                checksum,
-                $"--{ApplicationSettings.OPTION_UPDATEWAITPID}",
-                waitPid.ToString(CultureInfo.InvariantCulture)
+                EncodeOptionValue(archivePath)
             };
 
             if (!string.IsNullOrEmpty(encodedRelaunchArguments)) {
@@ -112,15 +107,11 @@ namespace Blish_HUD.Overlay.SelfUpdater {
             try {
                 foreach (Process explorer in explorers.Where(process => process.SessionId == sessionId)) {
                     try {
-                        if (TryCreateProcessWithProcessToken(explorer.Id, commandLine, executablePath, workingDirectory, out Exception launchException)) {
+                        if (TryCreateProcessWithProcessToken(explorer.Id, commandLine, executablePath, workingDirectory)) {
                             return true;
                         }
-
-                        if (launchException != null) {
-                            Logger.Warn(launchException, "Failed to relaunch Blish HUD using the shell token from explorer process {pid}.", explorer.Id);
-                        }
                     } catch (Exception ex) {
-                        Logger.Warn(ex, "Failed to use explorer process {pid} for the Blish HUD relaunch.", explorer.Id);
+                        Logger.Warn(ex, "Failed to relaunch Blish HUD using the shell token from explorer process {pid}.", explorer.Id);
                     }
                 }
             } finally {
@@ -132,9 +123,7 @@ namespace Blish_HUD.Overlay.SelfUpdater {
             return false;
         }
 
-        private static bool TryCreateProcessWithProcessToken(int processId, string commandLine, string executablePath, string workingDirectory, out Exception failure) {
-            failure = null;
-
+        private static bool TryCreateProcessWithProcessToken(int processId, string commandLine, string executablePath, string workingDirectory) {
             IntPtr processHandle = OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION, false, processId);
 
             if (processHandle == IntPtr.Zero) {
@@ -143,33 +132,20 @@ namespace Blish_HUD.Overlay.SelfUpdater {
             }
 
             if (processHandle == IntPtr.Zero) {
-                failure = new Win32Exception(Marshal.GetLastWin32Error());
-                return false;
+                throw new Win32Exception(Marshal.GetLastWin32Error());
             }
 
-            IntPtr tokenHandle        = IntPtr.Zero;
-            IntPtr primaryTokenHandle = IntPtr.Zero;
-
             try {
-                if (!OpenProcessToken(processHandle, TOKEN_DUPLICATE | TOKEN_QUERY, out tokenHandle)) {
-                    failure = new Win32Exception(Marshal.GetLastWin32Error());
-                    return false;
+                if (!OpenProcessToken(processHandle, TOKEN_DUPLICATE | TOKEN_QUERY, out IntPtr tokenHandle)) {
+                    throw new Win32Exception(Marshal.GetLastWin32Error());
                 }
 
-                if (IsTokenElevated(tokenHandle)) {
-                    // We want the non-elevated desktop shell token, not an elevated one.
-                    return false;
+                try {
+                    return TryLaunchWithToken(tokenHandle, commandLine, executablePath, workingDirectory);
+                } finally {
+                    CloseHandle(tokenHandle);
                 }
-
-                if (!DuplicateTokenEx(tokenHandle, TOKEN_ALL_ACCESS, IntPtr.Zero, SecurityImpersonationLevel.SecurityImpersonation, TokenType.TokenPrimary, out primaryTokenHandle)) {
-                    failure = new Win32Exception(Marshal.GetLastWin32Error());
-                    return false;
-                }
-
-                return TryCreateProcessWithToken(primaryTokenHandle, commandLine, executablePath, workingDirectory, out failure);
             } finally {
-                if (primaryTokenHandle != IntPtr.Zero) CloseHandle(primaryTokenHandle);
-                if (tokenHandle != IntPtr.Zero) CloseHandle(tokenHandle);
                 CloseHandle(processHandle);
             }
         }
@@ -185,25 +161,31 @@ namespace Blish_HUD.Overlay.SelfUpdater {
 
                 linkedToken = GetLinkedToken(currentToken);
 
-                if (linkedToken == IntPtr.Zero || IsTokenElevated(linkedToken)) {
-                    return false;
-                }
-
-                if (!DuplicateTokenEx(linkedToken, TOKEN_ALL_ACCESS, IntPtr.Zero, SecurityImpersonationLevel.SecurityImpersonation, TokenType.TokenPrimary, out IntPtr primaryToken)) {
-                    return false;
-                }
-
-                try {
-                    return TryCreateProcessWithToken(primaryToken, commandLine, executablePath, workingDirectory, out Exception failure);
-                } finally {
-                    CloseHandle(primaryToken);
-                }
+                return linkedToken != IntPtr.Zero
+                    && TryLaunchWithToken(linkedToken, commandLine, executablePath, workingDirectory);
             } catch (Exception ex) {
                 Logger.Warn(ex, "Failed to relaunch Blish HUD using the process linked token.");
                 return false;
             } finally {
                 if (linkedToken != IntPtr.Zero) CloseHandle(linkedToken);
                 if (currentToken != IntPtr.Zero) CloseHandle(currentToken);
+            }
+        }
+
+        private static bool TryLaunchWithToken(IntPtr tokenHandle, string commandLine, string executablePath, string workingDirectory) {
+            if (IsTokenElevated(tokenHandle)) {
+                // We want a non-elevated token, not an elevated one.
+                return false;
+            }
+
+            if (!DuplicateTokenEx(tokenHandle, TOKEN_ALL_ACCESS, IntPtr.Zero, SecurityImpersonationLevel.SecurityImpersonation, TokenType.TokenPrimary, out IntPtr primaryTokenHandle)) {
+                throw new Win32Exception(Marshal.GetLastWin32Error());
+            }
+
+            try {
+                return TryCreateProcessWithToken(primaryTokenHandle, commandLine, executablePath, workingDirectory);
+            } finally {
+                CloseHandle(primaryTokenHandle);
             }
         }
 
@@ -223,9 +205,7 @@ namespace Blish_HUD.Overlay.SelfUpdater {
             }
         }
 
-        private static bool TryCreateProcessWithToken(IntPtr token, string commandLine, string executablePath, string workingDirectory, out Exception failure) {
-            failure = null;
-
+        private static bool TryCreateProcessWithToken(IntPtr token, string commandLine, string executablePath, string workingDirectory) {
             var startupInfo = new STARTUPINFO {
                 cb = Marshal.SizeOf(typeof(STARTUPINFO))
             };
@@ -243,8 +223,7 @@ namespace Blish_HUD.Overlay.SelfUpdater {
                                              workingDirectory,
                                              ref startupInfo,
                                              out PROCESS_INFORMATION processInformation)) {
-                    failure = new Win32Exception(Marshal.GetLastWin32Error());
-                    return false;
+                    throw new Win32Exception(Marshal.GetLastWin32Error());
                 }
 
                 CloseHandle(processInformation.hThread);

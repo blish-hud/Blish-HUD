@@ -27,7 +27,6 @@ namespace Blish_HUD.Overlay.SelfUpdater {
 
         private const int RESTART_DELAY       = 3;
         private const int SINGLEPROCESS_DELAY = 10;
-        private const int PARENT_EXIT_TIMEOUT = 60000;
 
         // Files no longer used by Blish HUD which can be removed.
         private static readonly string[] _obsoleteFiles = new[] {
@@ -74,13 +73,7 @@ namespace Blish_HUD.Overlay.SelfUpdater {
             }
 
             try {
-                string checksum = ComputeFileChecksum(unpackPath);
-
-                SelfUpdateElevation.StartElevatedUpdateHelper(unpackPath,
-                                                              checksum,
-                                                              Process.GetCurrentProcess().Id,
-                                                              EncodeRelaunchArguments())?.Dispose();
-
+                StartElevatedUpdateHelper(unpackPath);
                 Logger.Info("Started the elevated update helper to complete the pending update.");
                 return true;
             } catch (Win32Exception ex) when (SelfUpdateElevation.IsElevationCanceled(ex)) {
@@ -91,6 +84,10 @@ namespace Blish_HUD.Overlay.SelfUpdater {
                 Logger.Warn(originalException, "The pending update could not write to the installation directory.");
                 return false;
             }
+        }
+
+        private static void StartElevatedUpdateHelper(string archivePath) {
+            SelfUpdateElevation.StartElevatedUpdateHelper(archivePath, EncodeRelaunchArguments())?.Dispose();
         }
 
         public static int RunElevatedUpdate(ApplicationSettings settings) {
@@ -114,22 +111,15 @@ namespace Blish_HUD.Overlay.SelfUpdater {
                     throw new ArgumentException("No update archive was provided.");
                 }
 
-                if (string.IsNullOrWhiteSpace(settings.UpdateChecksum)) {
-                    throw new ArgumentException("No update checksum was provided.");
+                if (!File.Exists(archivePath)) {
+                    throw new FileNotFoundException("The downloaded update archive could not be found.", archivePath);
                 }
-
-                WaitForParentProcessExit(settings.UpdateWaitPid);
 
                 if (!TryWaitForProcessLocks()) {
                     throw new TimeoutException("Timed out waiting for other Blish HUD instances to close.");
                 }
 
-                if (!File.Exists(archivePath)) {
-                    throw new FileNotFoundException("The downloaded update archive could not be found.", archivePath);
-                }
-
-                VerifyArchiveChecksum(archivePath, settings.UpdateChecksum);
-                VerifyArchiveMatchesOfficialRelease(settings.UpdateChecksum);
+                VerifyArchiveMatchesOfficialRelease(archivePath);
                 ApplyUpdateArchive(archivePath, replaceExecutable: true);
                 TryDeleteFile(Path.Combine(applicationDir, FILE_UNPACKZIP));
                 updateSucceeded = true;
@@ -152,22 +142,6 @@ namespace Blish_HUD.Overlay.SelfUpdater {
             }
 
             return updateSucceeded ? 0 : 1;
-        }
-
-        private static void WaitForParentProcessExit(int? processId) {
-            if (!processId.HasValue || processId.Value <= 0) {
-                return;
-            }
-
-            try {
-                using (Process parentProcess = Process.GetProcessById(processId.Value)) {
-                    if (!parentProcess.WaitForExit(PARENT_EXIT_TIMEOUT)) {
-                        throw new TimeoutException("Timed out waiting for the previous Blish HUD process to exit.");
-                    }
-                }
-            } catch (ArgumentException) {
-                // The previous process has already exited.
-            }
         }
 
         private static void ApplyUpdateArchive(string archivePath, bool replaceExecutable) {
@@ -216,33 +190,42 @@ namespace Blish_HUD.Overlay.SelfUpdater {
                         throw new InvalidDataException($"The update archive did not contain '{FILE_EXE}'.");
                     }
 
-                    DeleteFile(executableBackupPath);
-
-                    bool executableMoved = false;
-
-                    try {
-                        WithRetry(() => File.Move(executablePath, executableBackupPath));
-                        executableMoved = true;
-                        WithRetry(() => executableEntry.ExtractToFile(executablePath, true));
-                        executableMoved = false;
-                    } catch {
-                        if (executableMoved) {
-                            try {
-                                TryDeleteFile(executablePath);
-
-                                if (File.Exists(executableBackupPath)) {
-                                    File.Move(executableBackupPath, executablePath);
-                                }
-                            } catch (Exception restoreException) {
-                                Logger.Warn(restoreException, "Failed to restore the previous Blish HUD executable after a failed update.");
-                            }
-                        }
-
-                        throw;
-                    }
+                    ReplaceExecutable(executableEntry, executablePath, executableBackupPath);
                 } else {
                     DeleteFile(executableBackupPath);
                 }
+            }
+        }
+
+        private static ZipArchiveEntry RequireExecutableEntry(IEnumerable<ZipArchiveEntry> entries) {
+            return entries.FirstOrDefault(entry => string.Equals(entry.Name, FILE_EXE, StringComparison.OrdinalIgnoreCase))
+                ?? throw new InvalidDataException($"The update archive did not contain '{FILE_EXE}'.");
+        }
+
+        private static void ReplaceExecutable(ZipArchiveEntry executableEntry, string executablePath, string executableBackupPath) {
+            DeleteFile(executableBackupPath);
+
+            bool executableMoved = false;
+
+            try {
+                WithRetry(() => File.Move(executablePath, executableBackupPath));
+                executableMoved = true;
+                WithRetry(() => executableEntry.ExtractToFile(executablePath, true));
+                executableMoved = false;
+            } catch {
+                if (executableMoved) {
+                    try {
+                        TryDeleteFile(executablePath);
+
+                        if (File.Exists(executableBackupPath)) {
+                            File.Move(executableBackupPath, executablePath);
+                        }
+                    } catch (Exception restoreException) {
+                        Logger.Warn(restoreException, "Failed to restore the previous Blish HUD executable after a failed update.");
+                    }
+                }
+
+                throw;
             }
         }
 
@@ -405,10 +388,11 @@ namespace Blish_HUD.Overlay.SelfUpdater {
             Logger.Info($"Found the expected checksum '{expectedChecksum}'.");
         }
 
-        private static void VerifyArchiveMatchesOfficialRelease(string checksum) {
+        private static void VerifyArchiveMatchesOfficialRelease(string archivePath) {
             try {
                 ServicePointManager.SecurityProtocol |= SecurityProtocolType.Tls12;
 
+                string checksum = ComputeFileChecksum(archivePath);
                 CoreVersionManifest[] manifests = OFFICIAL_UPDATE_MANIFEST_URL.GetJsonAsync<CoreVersionManifest[]>().GetAwaiter().GetResult();
 
                 if (manifests == null || !manifests.Any(manifest => string.Equals(manifest.Checksum, checksum, StringComparison.OrdinalIgnoreCase))) {
@@ -484,10 +468,7 @@ namespace Blish_HUD.Overlay.SelfUpdater {
                 progress?.Report(Strings.GameServices.OverlayService.SelfUpdate_Progress_RequestingElevation);
 
                 try {
-                    SelfUpdateElevation.StartElevatedUpdateHelper(stagedArchivePath,
-                                                                  coreVersionManifest.Checksum,
-                                                                  Process.GetCurrentProcess().Id,
-                                                                  EncodeRelaunchArguments())?.Dispose();
+                    StartElevatedUpdateHelper(stagedArchivePath);
                 } catch (Win32Exception ex) when (SelfUpdateElevation.IsElevationCanceled(ex)) {
                     Logger.Info("The user canceled the UAC prompt for the Blish HUD update.");
                     throw new Exception(Strings.GameServices.OverlayService.SelfUpdate_Error_AdministratorPermissionRequired);
@@ -510,51 +491,20 @@ namespace Blish_HUD.Overlay.SelfUpdater {
             string unpackPath           = Path.Combine(applicationDir, FILE_UNPACKZIP);
             string executablePath       = Path.Combine(applicationDir, Path.GetFileName(Application.ExecutablePath));
             string executableBackupPath = Path.Combine(applicationDir, FILE_EXEBACKUP);
-            bool   copiedArchive        = false;
-            bool   executableMoved      = false;
 
             try {
                 WithRetry(() => File.Copy(stagedArchivePath, unpackPath, true));
-                copiedArchive = true;
 
                 // Extract out the EXE and then restart.
                 progress?.Report(Strings.GameServices.OverlayService.SelfUpdate_Progress_ExtractingExecutable);
 
-                DeleteFile(executableBackupPath);
-
-                WithRetry(() => File.Move(executablePath, executableBackupPath));
-                executableMoved = true;
-
                 using (var unpackStream = File.OpenRead(stagedArchivePath))
                 using (var unpacker = new ZipArchive(unpackStream, ZipArchiveMode.Read)) {
                     var entries = GetValidatedFileEntries(unpacker, applicationDir).ToList();
-                    var exeEntry = entries.FirstOrDefault(entry => string.Equals(entry.Name, FILE_EXE, StringComparison.OrdinalIgnoreCase));
-
-                    if (exeEntry == null) {
-                        throw new InvalidDataException($"The update archive did not contain '{FILE_EXE}'.");
-                    }
-
-                    WithRetry(() => exeEntry.ExtractToFile(executablePath, true));
+                    ReplaceExecutable(RequireExecutableEntry(entries), executablePath, executableBackupPath);
                 }
-
-                executableMoved = false;
             } catch {
-                if (executableMoved) {
-                    try {
-                        TryDeleteFile(executablePath);
-
-                        if (File.Exists(executableBackupPath)) {
-                            File.Move(executableBackupPath, executablePath);
-                        }
-                    } catch (Exception restoreException) {
-                        Logger.Warn(restoreException, "Failed to restore the previous Blish HUD executable after a failed update.");
-                    }
-                }
-
-                if (copiedArchive) {
-                    TryDeleteFile(unpackPath);
-                }
-
+                TryDeleteFile(unpackPath);
                 throw;
             }
 
@@ -585,14 +535,9 @@ namespace Blish_HUD.Overlay.SelfUpdater {
 
         private static bool CanWriteToInstallDirectory(string applicationDir) {
             string probePath = Path.Combine(applicationDir, $".blishhud-update-probe-{Guid.NewGuid():N}");
-            bool   created   = false;
 
             try {
-                using (var stream = new FileStream(probePath, FileMode.CreateNew, FileAccess.Write, FileShare.None)) {
-                    stream.WriteByte(0);
-                }
-
-                created = true;
+                File.WriteAllBytes(probePath, Array.Empty<byte>());
                 File.Delete(probePath);
                 return true;
             } catch (UnauthorizedAccessException) {
@@ -601,9 +546,7 @@ namespace Blish_HUD.Overlay.SelfUpdater {
                 // Let the actual update report IO errors (disk full, etc.) instead of prompting for elevation.
                 return true;
             } finally {
-                if (created) {
-                    TryDeleteFile(probePath);
-                }
+                TryDeleteFile(probePath);
             }
         }
 
