@@ -229,6 +229,11 @@ namespace Blish_HUD {
 
             stopwatch.Stop();
 
+            if (spoiledIdentifiers == null) {
+                Logger.Warn("Downloaded the spoiled modules list, but it was empty or invalid.  Using the cached copy if one is available.");
+                return;
+            }
+
             Logger.Debug("Downloaded the spoiled modules list in {elapsedMilliseconds} ms.", stopwatch.ElapsedMilliseconds);
 
             _spoiledModuleIdentifiers = spoiledIdentifiers.ToHashSet();
@@ -251,12 +256,16 @@ namespace Blish_HUD {
                 return;
             }
 
-            // We block for this on purpose so that modules can be checked for incompatibility
-            // before they are enabled, but only for a short time.  If the request has not
-            // completed by then we continue with the cached copy while the download finishes
-            // in the background.
-            if (!_spoiledModuleIdentifiersTask.Wait(SPOILED_LIST_TIMEOUT_MS)) {
-                Logger.Info("Spoiled modules list was not available within {timeoutMs} ms.  Using the cached copy and continuing to update it in the background.", SPOILED_LIST_TIMEOUT_MS);
+            try {
+                // We block for this on purpose so that modules can be checked for incompatibility
+                // before they are enabled, but only for a short time.  If the request has not
+                // completed by then we continue with the cached copy while the download finishes
+                // in the background.
+                if (!_spoiledModuleIdentifiersTask.Wait(SPOILED_LIST_TIMEOUT_MS)) {
+                    Logger.Info("Spoiled modules list was not available within {timeoutMs} ms.  Using the cached copy and continuing to update it in the background.", SPOILED_LIST_TIMEOUT_MS);
+                }
+            } catch (Exception ex) {
+                Logger.Warn(ex, "Failed while waiting for the spoiled modules list.  Using the cached copy if one is available.");
             }
         }
 
