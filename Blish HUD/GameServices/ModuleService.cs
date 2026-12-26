@@ -42,7 +42,8 @@ namespace Blish_HUD {
         /// Maximum time <see cref="Load"/> will wait on the spoiled modules list before
         /// continuing with the cached copy.  This list is fetched over the network and must
         /// never be allowed to stall startup (a slow or unreachable endpoint used to block
-        /// for over 40 seconds in the worst case).
+        /// for over 40 seconds in the worst case).  Without a cached copy there is no safe
+        /// fallback, so the download is awaited instead.
         /// </summary>
         private const int SPOILED_LIST_TIMEOUT_MS = 2000;
 
@@ -53,6 +54,7 @@ namespace Blish_HUD {
         private HashSet<string>        _spoiledModuleIdentifiers = new HashSet<string>(0);
 
         private Task _spoiledModuleIdentifiersTask;
+        private bool _hasCachedSpoiledList;
 
         /// <summary>
         /// Access to repo management and state.
@@ -209,6 +211,7 @@ namespace Blish_HUD {
 
                 if (cachedIdentifiers != null) {
                     _spoiledModuleIdentifiers = cachedIdentifiers.ToHashSet();
+                    _hasCachedSpoiledList = true;
                 }
             } catch (Exception ex) {
                 Logger.Warn(ex, "Failed to load the cached spoiled modules list from {cachePath}.", cachePath);
@@ -261,8 +264,14 @@ namespace Blish_HUD {
                 // before they are enabled, but only for a short time.  If the request has not
                 // completed by then we continue with the cached copy while the download finishes
                 // in the background.
-                if (!_spoiledModuleIdentifiersTask.Wait(SPOILED_LIST_TIMEOUT_MS)) {
-                    Logger.Info("Spoiled modules list was not available within {timeoutMs} ms.  Using the cached copy and continuing to update it in the background.", SPOILED_LIST_TIMEOUT_MS);
+                if (_hasCachedSpoiledList) {
+                    if (!_spoiledModuleIdentifiersTask.Wait(SPOILED_LIST_TIMEOUT_MS)) {
+                        Logger.Info("Spoiled modules list was not available within {timeoutMs} ms.  Using the cached copy and continuing to update it in the background.", SPOILED_LIST_TIMEOUT_MS);
+                    }
+                } else {
+                    // Without a cached copy there is no fallback, so preserve the old behavior
+                    // and wait for the download so spoiled modules cannot be loaded.
+                    _spoiledModuleIdentifiersTask.Wait();
                 }
             } catch (Exception ex) {
                 Logger.Warn(ex, "Failed while waiting for the spoiled modules list.  Using the cached copy if one is available.");
