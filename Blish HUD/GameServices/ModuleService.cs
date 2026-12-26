@@ -51,7 +51,7 @@ namespace Blish_HUD {
         public event EventHandler<ValueEventArgs<ModuleManager>> ModuleUnregistered;
 
         private List<ModuleDependency> _incompatibleModules      = new List<ModuleDependency>(0);
-        private HashSet<string>        _spoiledModuleIdentifiers = new HashSet<string>(0);
+        private volatile HashSet<string> _spoiledModuleIdentifiers = new HashSet<string>(0);
 
         private Task _spoiledModuleIdentifiersTask;
         private bool _hasCachedSpoiledList;
