@@ -1,10 +1,12 @@
 ﻿using System;
 using System.Collections;
 using System.Collections.Generic;
+using System.Diagnostics;
 using System.IO;
 using System.IO.Compression;
 using System.Linq;
 using System.Text;
+using System.Threading.Tasks;
 using Blish_HUD.Content;
 using Blish_HUD.Controls;
 using Blish_HUD.Graphics.UI;
@@ -34,12 +36,27 @@ namespace Blish_HUD {
 
         private const string MODULE_COMPATIBILITYLIST = "compatibility.json";
         private const string MODULE_SPOILEDURI        = "https://pkgs.blishhud.com/spoiled.json";
+        private const string MODULE_SPOILEDCACHE      = "spoiled.json";
+
+        /// <summary>
+        /// Maximum time <see cref="Load"/> will wait on the spoiled modules list before
+        /// continuing with a fresh cached copy.  This list is fetched over the network and must
+        /// never be allowed to stall startup (a slow or unreachable endpoint used to block
+        /// for over 40 seconds in the worst case).  Without a fresh cached copy there is no safe
+        /// fallback, so the download is awaited instead.
+        /// </summary>
+        private const int SPOILED_LIST_TIMEOUT_MS = 2000;
+
+        private static readonly TimeSpan SPOILED_LIST_CACHE_MAX_AGE = TimeSpan.FromHours(12);
 
         public event EventHandler<ValueEventArgs<ModuleManager>> ModuleRegistered;
         public event EventHandler<ValueEventArgs<ModuleManager>> ModuleUnregistered;
 
         private List<ModuleDependency> _incompatibleModules      = new List<ModuleDependency>(0);
-        private HashSet<string>        _spoiledModuleIdentifiers = new HashSet<string>(0);
+        private volatile HashSet<string> _spoiledModuleIdentifiers = new HashSet<string>(0);
+
+        private Task _spoiledModuleIdentifiersTask;
+        private bool _hasFreshCachedSpoiledList;
 
         /// <summary>
         /// Access to repo management and state.
@@ -66,6 +83,13 @@ namespace Blish_HUD {
             _moduleSettings = Settings.RegisterRootSettingCollection(MODULE_SETTINGS);
 
             DefineSettings(_moduleSettings);
+
+            // Use the last successfully downloaded copy until the fresh one arrives.
+            LoadCachedSpoiledList();
+
+            // Kick off the download now so it has the rest of the initialization to
+            // complete before Load() needs it (instead of blocking startup on it).
+            _spoiledModuleIdentifiersTask = Task.Run(DownloadAndCacheSpoiledListAsync);
         }
 
         private void DefineSettings(SettingCollection settings) {
@@ -173,12 +197,110 @@ namespace Blish_HUD {
             }
         }
 
-        private void LoadSpoiledList() {
+        private static string SpoiledListCachePath => DirectoryUtil.CachePath != null
+                                                          ? Path.Combine(DirectoryUtil.CachePath, MODULE_SPOILEDCACHE)
+                                                          : null;
+
+        private void LoadCachedSpoiledList() {
+            string cachePath = SpoiledListCachePath;
+
+            if (cachePath == null || !File.Exists(cachePath)) {
+                return;
+            }
+
             try {
-                // We block for this on purpose
-                _spoiledModuleIdentifiers = MODULE_SPOILEDURI.GetJsonAsync<string[]>().GetAwaiter().GetResult().ToHashSet();
+                string[] cachedIdentifiers = JsonConvert.DeserializeObject<string[]>(File.ReadAllText(cachePath));
+
+                if (cachedIdentifiers != null) {
+                    _spoiledModuleIdentifiers = cachedIdentifiers.ToHashSet();
+
+                    bool isCacheFresh = DateTime.UtcNow - File.GetLastWriteTimeUtc(cachePath) <= SPOILED_LIST_CACHE_MAX_AGE;
+                    _hasFreshCachedSpoiledList = isCacheFresh;
+
+                    if (!isCacheFresh) {
+                        Logger.Debug("Cached spoiled modules list is older than {maxAgeHours} hours.  Waiting for a fresh download before loading modules.", SPOILED_LIST_CACHE_MAX_AGE.TotalHours);
+                    }
+                }
             } catch (Exception ex) {
-                Logger.Warn(ex, "Failed to load the spoiled modules list!");
+                Logger.Warn(ex, "Failed to load the cached spoiled modules list from {cachePath}.", cachePath);
+            }
+        }
+
+        private async Task DownloadAndCacheSpoiledListAsync() {
+            string[] spoiledIdentifiers;
+
+            var stopwatch = Stopwatch.StartNew();
+
+            try {
+                spoiledIdentifiers = await MODULE_SPOILEDURI.GetJsonAsync<string[]>();
+            } catch (Exception ex) {
+                Logger.Warn(ex, "Failed to load the spoiled modules list after {elapsedMilliseconds} ms.  Using the cached copy if one is available.", stopwatch.ElapsedMilliseconds);
+                return;
+            }
+
+            stopwatch.Stop();
+
+            if (spoiledIdentifiers == null) {
+                Logger.Warn("Downloaded the spoiled modules list, but it was empty or invalid.  Using the cached copy if one is available.");
+                return;
+            }
+
+            Logger.Debug("Downloaded the spoiled modules list in {elapsedMilliseconds} ms.", stopwatch.ElapsedMilliseconds);
+
+            _spoiledModuleIdentifiers = spoiledIdentifiers.ToHashSet();
+
+            string cachePath = SpoiledListCachePath;
+
+            if (cachePath == null) {
+                return;
+            }
+
+            SaveCachedSpoiledList(cachePath, spoiledIdentifiers);
+        }
+
+        private static void SaveCachedSpoiledList(string cachePath, string[] spoiledIdentifiers) {
+            string tempCachePath = $"{cachePath}.tmp";
+
+            try {
+                File.WriteAllText(tempCachePath, JsonConvert.SerializeObject(spoiledIdentifiers));
+
+                if (File.Exists(cachePath)) {
+                    File.Replace(tempCachePath, cachePath, null);
+                } else {
+                    File.Move(tempCachePath, cachePath);
+                }
+            } catch (Exception ex) {
+                Logger.Warn(ex, "Failed to cache the spoiled modules list to {cachePath}.", cachePath);
+
+                try {
+                    File.Delete(tempCachePath);
+                } catch {
+                    // Ignore cleanup failures.
+                }
+            }
+        }
+
+        private void LoadSpoiledList() {
+            if (_spoiledModuleIdentifiersTask == null) {
+                return;
+            }
+
+            try {
+                // We block for this on purpose so that modules can be checked for incompatibility
+                // before they are enabled, but only for a short time when a fresh cached copy is
+                // available.  If the request has not completed by then we continue with the cached
+                // copy while the download finishes in the background.
+                if (_hasFreshCachedSpoiledList) {
+                    if (!_spoiledModuleIdentifiersTask.Wait(SPOILED_LIST_TIMEOUT_MS)) {
+                        Logger.Info("Spoiled modules list was not available within {timeoutMs} ms.  Using the cached copy and continuing to update it in the background.", SPOILED_LIST_TIMEOUT_MS);
+                    }
+                } else {
+                    // Without a fresh cached copy there is no safe fallback, so preserve the old
+                    // behavior and wait for the download so spoiled modules cannot be loaded.
+                    _spoiledModuleIdentifiersTask.Wait();
+                }
+            } catch (Exception ex) {
+                Logger.Warn(ex, "Failed while waiting for the spoiled modules list.  Using the cached copy if one is available.");
             }
         }
 
