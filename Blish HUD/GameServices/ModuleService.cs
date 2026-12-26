@@ -44,7 +44,7 @@ namespace Blish_HUD {
         /// never be allowed to stall startup (a slow or unreachable endpoint used to block
         /// for over 40 seconds in the worst case).
         /// </summary>
-        private const int SPOILED_LIST_TIMEOUT_MS = 1000;
+        private const int SPOILED_LIST_TIMEOUT_MS = 2000;
 
         public event EventHandler<ValueEventArgs<ModuleManager>> ModuleRegistered;
         public event EventHandler<ValueEventArgs<ModuleManager>> ModuleUnregistered;
