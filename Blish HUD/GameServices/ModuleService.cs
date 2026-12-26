@@ -247,10 +247,28 @@ namespace Blish_HUD {
                 return;
             }
 
+            SaveCachedSpoiledList(cachePath, spoiledIdentifiers);
+        }
+
+        private static void SaveCachedSpoiledList(string cachePath, string[] spoiledIdentifiers) {
+            string tempCachePath = $"{cachePath}.tmp";
+
             try {
-                File.WriteAllText(cachePath, JsonConvert.SerializeObject(spoiledIdentifiers));
+                File.WriteAllText(tempCachePath, JsonConvert.SerializeObject(spoiledIdentifiers));
+
+                if (File.Exists(cachePath)) {
+                    File.Replace(tempCachePath, cachePath, null);
+                } else {
+                    File.Move(tempCachePath, cachePath);
+                }
             } catch (Exception ex) {
                 Logger.Warn(ex, "Failed to cache the spoiled modules list to {cachePath}.", cachePath);
+
+                try {
+                    File.Delete(tempCachePath);
+                } catch {
+                    // Ignore cleanup failures.
+                }
             }
         }
 
