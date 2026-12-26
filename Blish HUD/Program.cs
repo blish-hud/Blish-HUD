@@ -1,5 +1,6 @@
 ﻿using Blish_HUD.DebugHelper.Services;
 using EntryPoint;
+using Flurl.Http;
 using System;
 using System.IO;
 using System.Reflection;
@@ -48,6 +49,8 @@ namespace Blish_HUD {
         [STAThread]
         private static void Main(string[] args) {
             Directory.SetCurrentDirectory(Path.GetDirectoryName(Application.ExecutablePath));
+
+            FlurlHttp.Configure(settings => settings.HttpClientFactory = new BlishHudHttpClientFactory());
 
             var settings = Cli.Parse<ApplicationSettings>(args);
 
