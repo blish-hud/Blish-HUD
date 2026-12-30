@@ -53,13 +53,56 @@ namespace Blish_HUD.Modules {
 
         private MenuItem         _repoMenuItem;
         private IPkgRepoProvider _defaultRepoProvider;
+        private bool             _initialized;
 
         internal ModulePkgRepoHandler(ModuleService service) : base(service) { /* NOOP */ }
-        
-        public override void Load() {
+
+        private void Initialize() {
+            if (_initialized) return;
+            _initialized = true;
+
             DefineModuleRepoSettings(GameService.Settings.RegisterRootSettingCollection(REPO_SETTINGS));
             _defaultRepoProvider = new StaticPkgRepoProvider(_defaultRepoUrlSetting.Value);
             _repos.Add(_defaultRepoProvider);
+        }
+
+        /// <summary>
+        /// Ensures the default package repository has been loaded so that package
+        /// metadata is available before modules are registered or activated.
+        /// </summary>
+        internal bool EnsureDefaultRepoLoaded() {
+            Initialize();
+
+            try {
+                bool loaded = Task.Run(() => _defaultRepoProvider.Load(null)).GetAwaiter().GetResult();
+
+                if (!loaded) {
+                    Logger.Warn("Failed to load the default module package repository.  Modules may not be able to be resolved from the repo.");
+                }
+
+                return loaded;
+            } catch (Exception ex) {
+                Logger.Warn(ex, "Failed to load the default module package repository.  Modules may not be able to be resolved from the repo.");
+                return false;
+            }
+        }
+
+        internal PkgManifest GetLatestCompatiblePackage(string moduleNamespace) {
+            if (_defaultRepoProvider == null || string.IsNullOrWhiteSpace(moduleNamespace)) return null;
+
+            var filters = new Func<PkgManifest, bool>[] {
+                StaticPkgRepoProvider.FilterShowOnlySupportedVersion,
+                pkg => GameService.Overlay.ShowPreviews.Value || !pkg.IsPreview
+            };
+
+            return _defaultRepoProvider.GetPkgManifests(filters)
+                                       .Where(pkg => string.Equals(pkg.Namespace, moduleNamespace, StringComparison.OrdinalIgnoreCase))
+                                       .OrderBy(pkg => pkg.Version)
+                                       .LastOrDefault();
+        }
+        
+        public override void Load() {
+            Initialize();
 
             RegisterRepoManagementInSettingsUi();
         }
@@ -197,9 +240,7 @@ namespace Blish_HUD.Modules {
             return installResult;
         }
 
-        public async Task<(ModuleManager NewModule, bool Success, string Error)> InstallPackage(PkgManifest pkgManifest, ModuleManager existingModule = null, IProgress<string> progress = null) {
-            Logger.Debug("Install package action.");
-
+        internal async Task<(string ModulePath, bool Success, string Error)> DownloadAndSavePackage(PkgManifest pkgManifest, IProgress<string> progress = null) {
             progress?.Report(Strings.GameServices.ModulesService.PkgInstall_Progress_Installing);
 
             if (pkgManifest is PkgManifestV1 pkgv1) {
@@ -216,7 +257,7 @@ namespace Blish_HUD.Modules {
                     if (string.Equals(pkgManifest.Hash, checksum, StringComparison.InvariantCultureIgnoreCase)) {
                         Logger.Info($"{moduleName} matched expected checksum '{pkgManifest.Hash}'.");
 
-                        string fullPath = $@"{GameService.Module.ModulesDirectory}\{moduleName}";
+                        string fullPath = Path.Combine(GameService.Module.ModulesDirectory, moduleName);
 
                         if (!File.Exists(fullPath)) {
                             File.WriteAllBytes(fullPath, downloadedModule);
@@ -228,7 +269,7 @@ namespace Blish_HUD.Modules {
 
                         Logger.Info($"Module saved to '{fullPath}'.");
 
-                        return (FinalizeInstalledPackage(existingModule, fullPath), true, string.Empty);
+                        return (fullPath, true, string.Empty);
                     } else {
                         Logger.Warn($"{moduleName} (with checksum '{checksum}') failed to match expected checksum '{pkgManifest.Hash}'.  The module can not be trusted.  The publisher should be contacted immediately!");
 
@@ -245,6 +286,18 @@ namespace Blish_HUD.Modules {
 
             // TODO: Revise and localize error for this response.
             return (null, false, "Module was not installed - PkgManifest may be incorrect.");
+        }
+
+        public async Task<(ModuleManager NewModule, bool Success, string Error)> InstallPackage(PkgManifest pkgManifest, ModuleManager existingModule = null, IProgress<string> progress = null) {
+            Logger.Debug("Install package action.");
+
+            var downloadResult = await DownloadAndSavePackage(pkgManifest, progress);
+
+            if (!downloadResult.Success) {
+                return (null, false, downloadResult.Error);
+            }
+
+            return (FinalizeInstalledPackage(existingModule, downloadResult.ModulePath), true, string.Empty);
         }
 
         #endregion

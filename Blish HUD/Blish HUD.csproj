@@ -73,6 +73,7 @@
   <ItemGroup>
     <!-- Include custom build targets for modules that reference the NuGet package -->
     <None Include="build\**" Pack="True" PackagePath="build" />
+    <None Update="core-modules.json" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
   </ItemGroup>
 
   <ItemGroup>

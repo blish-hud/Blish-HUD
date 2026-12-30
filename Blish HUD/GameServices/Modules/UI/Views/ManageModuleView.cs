@@ -15,10 +15,12 @@ namespace Blish_HUD.Modules.UI.Views {
 
         private Label _moduleTextLabel;
         private Label _moduleAssemblyDirtiedWarning;
-        private Image _moduleHeaderLabel;
-        private Label _moduleNameLabel;
-        private Label _moduleVersionLabel;
-        private Label _moduleStateLabel;
+        private Image  _moduleHeaderLabel;
+        private Label  _moduleNameLabel;
+        private Panel  _coreBadge;
+        private Label  _coreBadgeLabel;
+        private Label  _moduleVersionLabel;
+        private Label  _moduleStateLabel;
 
         private Image _authorImage;
         private Label _authoredByLabel;
@@ -116,6 +118,22 @@ namespace Blish_HUD.Modules.UI.Views {
             set => _disableButton.Enabled = value;
         }
 
+        internal bool ShowEnableDisableButtons {
+            get => _enableButton.Visible;
+            set {
+                _enableButton.Visible  = value;
+                _disableButton.Visible = value;
+            }
+        }
+
+        internal bool ShowCoreBadge {
+            get => _coreBadge.Visible;
+            set {
+                _coreBadge.Visible = value;
+                UpdateHeaderLayout();
+            }
+        }
+
         private ContextMenuStrip _settingMenu;
 
         public ContextMenuStrip SettingMenu {
@@ -192,6 +210,24 @@ namespace Blish_HUD.Modules.UI.Views {
                 StrokeText     = true,
                 Location       = new Point(_moduleTextLabel.Left, _moduleTextLabel.Bottom),
                 Parent         = buildPanel
+            };
+
+            _coreBadge = new Panel() {
+                BackgroundColor  = Color.RoyalBlue * 0.75f,
+                BasicTooltipText = Strings.GameServices.ModulesService.ModuleManagement_CoreBadgeTooltip,
+                Visible          = false,
+                Parent           = buildPanel
+            };
+
+            _coreBadgeLabel = new Label() {
+                Text             = Strings.GameServices.ModulesService.ModuleManagement_CoreBadge,
+                Font             = GameService.Content.DefaultFont12,
+                AutoSizeWidth    = true,
+                AutoSizeHeight   = true,
+                TextColor        = Color.White,
+                BasicTooltipText = Strings.GameServices.ModulesService.ModuleManagement_CoreBadgeTooltip,
+                Location         = new Point(4, 1),
+                Parent           = _coreBadge
             };
 
             _moduleVersionLabel = new Label() {
@@ -349,7 +385,14 @@ namespace Blish_HUD.Modules.UI.Views {
         }
 
         private void UpdateHeaderLayout() {
-            _moduleVersionLabel.Location = new Point(_moduleNameLabel.Right    + 8, _moduleNameLabel.Top);
+            _coreBadge.Size     = new Point(_coreBadgeLabel.Width + 8, _coreBadgeLabel.Height + 2);
+            _coreBadge.Location = new Point(_moduleNameLabel.Right + 8, _moduleNameLabel.Bottom - 6 - _coreBadge.Height);
+
+            int versionLeft = _coreBadge.Visible
+                                  ? _coreBadge.Right + 8
+                                  : _moduleNameLabel.Right + 8;
+
+            _moduleVersionLabel.Location = new Point(versionLeft,                _moduleNameLabel.Top);
             _moduleStateLabel.Location   = new Point(_moduleVersionLabel.Right + 8, _moduleNameLabel.Top);
         }
 

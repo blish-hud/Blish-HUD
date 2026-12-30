@@ -148,6 +148,12 @@
   <data name="ModuleManagement_AuthoredBy" xml:space="preserve">
     <value>Authored by</value>
   </data>
+  <data name="ModuleManagement_CoreBadge" xml:space="preserve">
+    <value>CORE</value>
+  </data>
+  <data name="ModuleManagement_CoreBadgeTooltip" xml:space="preserve">
+    <value>Required core module maintained by Blish HUD. It is automatically installed, updated, and enabled.</value>
+  </data>
   <data name="ModuleManagement_EnableModule" xml:space="preserve">
     <value>Enable Module</value>
   </data>

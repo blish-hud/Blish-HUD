@@ -77,6 +77,7 @@ namespace Blish_HUD.Modules.UI.Presenters {
             this.View.ModuleNamespace = this.Model.Manifest.Namespace;
             this.View.ModuleDescription = this.Model.Manifest.Description;
             this.View.ModuleVersion = this.Model.Manifest.Version;
+            this.View.ShowCoreBadge = GameService.Module.IsCoreModule(this.Model);
             this.View.ModuleAssemblyStateDirtied = this.Model.IsModuleAssemblyStateDirty;
 
             this.View.AuthorImage = GetModuleAuthorImage();
@@ -88,7 +89,10 @@ namespace Blish_HUD.Modules.UI.Presenters {
 
             settingMenu.AddMenuItem(BuildClearSettingsMenuItem());
             settingMenu.AddMenuItems(BuildOpenDirsMenuItem());
-            settingMenu.AddMenuItem(BuildDeleteModuleMenuItem());
+
+            if (!GameService.Module.IsCoreModule(this.Model)) {
+                settingMenu.AddMenuItem(BuildDeleteModuleMenuItem());
+            }
 
             this.View.SettingMenu = settingMenu;
         }
@@ -165,6 +169,7 @@ namespace Blish_HUD.Modules.UI.Presenters {
         private void DisplayStatedOptions() {
             this.View.CanEnable = GetModuleCanEnable();
             this.View.CanDisable = GetModuleCanDisable();
+            this.View.ShowEnableDisableButtons = !GameService.Module.IsCoreModule(this.Model);
         }
 
         private AsyncTexture2D GetModuleAuthorImage() {

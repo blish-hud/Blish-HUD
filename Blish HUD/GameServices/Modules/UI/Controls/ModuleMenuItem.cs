@@ -9,7 +9,7 @@ namespace Blish_HUD.Modules.UI.Controls {
 
         private readonly ModuleManager _module;
 
-        public ModuleMenuItem(ModuleManager module) : base(module.Manifest.Name) {
+        public ModuleMenuItem(ModuleManager module) : base(GameService.Module.IsCoreModule(module) ? $"Core: {module.Manifest.Name}" : module.Manifest.Name) {
             _module = module;
         }
 
@@ -19,9 +19,11 @@ namespace Blish_HUD.Modules.UI.Controls {
             spriteBatch.DrawOnCtrl(this,
                                    ContentService.Textures.Pixel,
                                    new Rectangle(bounds.X, bounds.Y, 5, _menuItemHeight),
-                                   _module.Enabled
-                                       ? Color.Green * 0.75f
-                                       : Color.Gray  * 0.5f);
+                                   GameService.Module.IsCoreModule(_module)
+                                       ? Color.RoyalBlue * 0.75f
+                                       : _module.Enabled
+                                           ? Color.Green * 0.75f
+                                           : Color.Gray  * 0.5f);
         }
 
         protected override void OnRightMouseButtonPressed(MouseEventArgs e) {
