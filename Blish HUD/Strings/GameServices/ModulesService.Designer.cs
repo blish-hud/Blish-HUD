@@ -537,5 +537,23 @@ namespace Blish_HUD.Strings.GameServices {
                 return ResourceManager.GetString("PkgManagement_Update", resourceCulture);
             }
         }
+
+        /// <summary>
+        ///   Looks up a localized string similar to The following modules require this module:.
+        /// </summary>
+        internal static string Dependency_RequiredByOtherModules {
+            get {
+                return ResourceManager.GetString("Dependency_RequiredByOtherModules", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to Disabling this module will also disable the following modules:.
+        /// </summary>
+        internal static string ModuleManagement_DisableModuleDependents {
+            get {
+                return ResourceManager.GetString("ModuleManagement_DisableModuleDependents", resourceCulture);
+            }
+        }
     }
 }
