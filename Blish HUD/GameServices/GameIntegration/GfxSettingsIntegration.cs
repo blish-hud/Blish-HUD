@@ -93,8 +93,7 @@ namespace Blish_HUD.GameIntegration {
         /// </summary>
         public bool? DpiScaling => GetBoolSetting();
 
-        private          Dictionary<string, string> _settings     = new Dictionary<string, string>(StringComparer.InvariantCultureIgnoreCase);
-        private readonly object                     _settingsLock = new object();
+        private volatile Dictionary<string, string> _settings = new Dictionary<string, string>(StringComparer.InvariantCultureIgnoreCase);
 
         private FileSystemWatcher _fileSystemWatcher;
 
@@ -216,16 +215,13 @@ namespace Blish_HUD.GameIntegration {
                             newSettings[settingName] = settingValue;
 
                             Logger.Trace($"Loaded {settingName} = {settingValue} from GSA.");
-
-                            this.IsAvailable = true;
-
-                            GfxSettingsReloaded?.Invoke(this, EventArgs.Empty);
                         }
                     }
                     
-                    lock (_settingsLock) {
-                        _settings = newSettings;
-                    }
+                    _settings = newSettings;
+
+                    this.IsAvailable = true;
+                    GfxSettingsReloaded?.Invoke(this, EventArgs.Empty);
 
                     gfxSettingsFileStream.Dispose();
 
