@@ -93,7 +93,8 @@ namespace Blish_HUD.GameIntegration {
         /// </summary>
         public bool? DpiScaling => GetBoolSetting();
 
-        private readonly Dictionary<string, string> _settings = new Dictionary<string, string>(StringComparer.InvariantCultureIgnoreCase);
+        private          Dictionary<string, string> _settings     = new Dictionary<string, string>(StringComparer.InvariantCultureIgnoreCase);
+        private readonly object                     _settingsLock = new object();
 
         private FileSystemWatcher _fileSystemWatcher;
 
@@ -201,6 +202,8 @@ namespace Blish_HUD.GameIntegration {
         private async Task LoadGfxSettings(int remainingAttempts) {
             try {
                 if (TryGetGfxSettingsFileStream(out var gfxSettingsFileStream)) {
+                    var newSettings = new Dictionary<string, string>(StringComparer.InvariantCultureIgnoreCase);
+                    
                     using (var gfxSettingsXmlReader = XmlReader.Create(gfxSettingsFileStream, new XmlReaderSettings { Async = true })) {
                         await gfxSettingsXmlReader.MoveToContentAsync();
 
@@ -210,7 +213,7 @@ namespace Blish_HUD.GameIntegration {
                             gfxSettingsXmlReader.MoveToAttribute("Value");
                             string settingValue = await gfxSettingsXmlReader.GetValueAsync();
 
-                            _settings[settingName] = settingValue;
+                            newSettings[settingName] = settingValue;
 
                             Logger.Trace($"Loaded {settingName} = {settingValue} from GSA.");
 
@@ -218,6 +221,10 @@ namespace Blish_HUD.GameIntegration {
 
                             GfxSettingsReloaded?.Invoke(this, EventArgs.Empty);
                         }
+                    }
+                    
+                    lock (_settingsLock) {
+                        _settings = newSettings;
                     }
 
                     gfxSettingsFileStream.Dispose();
