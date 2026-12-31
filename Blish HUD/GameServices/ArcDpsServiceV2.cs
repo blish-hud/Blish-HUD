@@ -161,10 +161,12 @@ namespace Blish_HUD {
             _arcDpsClientCancellationTokenSource?.Cancel();
             _arcDpsClientCancellationTokenSource?.Dispose();
             _stopwatch?.Stop();
-            _arcDpsClient?.Disconnect();
 
             if (_arcDpsClient != null) {
                 _arcDpsClient.Error -= SocketErrorHandler;
+                _arcDpsClient.Disconnect();
+                _arcDpsClient.Dispose();
+                _arcDpsClient = null;
             }
 
             this.RenderPresent = false;
