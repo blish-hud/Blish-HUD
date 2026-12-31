@@ -147,7 +147,9 @@ namespace Blish_HUD.Modules.Pkgs {
             repoResults.AddRange(await LoadRepo(progress));
             repoResults.AddRange(await LoadRepo(progress, true));
 
-            _pkgCache[this.PkgUrl] = repoResults.ToArray();
+            if (repoResults.Count > 0) {
+                _pkgCache[this.PkgUrl] = repoResults.ToArray();
+            }
         }
     }
 }
