@@ -105,12 +105,13 @@ namespace Blish_HUD {
                                                     PropagationFlags.None,
                                                     AccessControlType.Allow);
 
-                var security = Directory.GetAccessControl(dirPath);
+                var directory = new DirectoryInfo(dirPath);
+                var security = directory.GetAccessControl();
 
                 if (HasRule(security, authenticatedUsersSid, rule)) return;
 
                 security.AddAccessRule(rule);
-                Directory.SetAccessControl(dirPath, security);
+                directory.SetAccessControl(security);
             } catch (Exception) {
                 // Best effort.  🤞 This runs in a static constructor, so it must never throw.
                 // Non-elevated sessions can't change the ACL of a directory created by an elevated session
