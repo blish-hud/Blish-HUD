@@ -4,6 +4,7 @@ using Blish_HUD.Controls;
 using Blish_HUD.Input.WinApi;
 using Microsoft.Xna.Framework;
 using Microsoft.Xna.Framework.Input;
+using ButtonState = Microsoft.Xna.Framework.Input.ButtonState;
 using Control = Blish_HUD.Controls.Control;
 
 namespace Blish_HUD.Input {
@@ -131,6 +132,8 @@ namespace Blish_HUD.Input {
 
             if (!GameService.GameIntegration.Gw2Instance.Gw2IsRunning || !GameService.GameIntegration.Gw2Instance.Gw2HasFocus || GameService.Overlay.InterfaceHidden) {
                 _hudFocused = false;
+                this.CameraDragging = false;
+                _mouseEvent = null;
                 return;
             }
 
@@ -237,8 +240,22 @@ namespace Blish_HUD.Input {
         }
 
         public void OnDisable() {
-            // shouldn't be needed but can't hurt to tidy up a little
+            // Ensure mouse state does not remain stuck if the hook is disabled
+            // (e.g. GW2 loses focus) while a mouse button is held.
             _recentlyEnabled = false;
+            _mouseEvent = null;
+            _hudFocused = false;
+            this.CameraDragging = false;
+
+            var state = this.State;
+            this.State = new MouseState(state.X,
+                                        state.Y,
+                                        state.ScrollWheelValue,
+                                        ButtonState.Released,
+                                        ButtonState.Released,
+                                        ButtonState.Released,
+                                        ButtonState.Released,
+                                        ButtonState.Released);
         }
 
         public void UnsetActiveControl() {
