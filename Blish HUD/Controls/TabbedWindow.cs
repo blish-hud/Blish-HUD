@@ -251,8 +251,8 @@ namespace Blish_HUD.Controls {
             _views.Remove(tab);
             
             if (wasSelected) {
-                // The setter calls OnTabChanged which handles -1 as well
-                SelectedTabIndex = Math.Min(index, _tabs.Count - 1);
+                _selectedTabIndex = Math.Min(index, _tabs.Count - 1);
+                OnTabChanged(EventArgs.Empty);
             } else if (_selectedTabIndex > index) {
                 _selectedTabIndex--;
             }
