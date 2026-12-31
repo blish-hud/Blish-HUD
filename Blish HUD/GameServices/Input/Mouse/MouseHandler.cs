@@ -69,12 +69,32 @@ namespace Blish_HUD.Input {
         private bool           _hudFocused;
         private MouseEventArgs _mouseEvent;
 
+        // Tracked from hook events because Mouse.GetState() can report stale button
+        // states while the hook is blocking mouse messages from reaching our window.
+        private volatile bool _leftButtonDown;
+        private volatile bool _rightButtonDown;
+
         internal MouseHandler() { }
 
         public bool HandleInput(MouseEventArgs mouseEventArgs) {
             if (mouseEventArgs.EventType == MouseEventType.MouseMoved) {
                 this.PositionRaw = new Point(mouseEventArgs.PointX, mouseEventArgs.PointY);
                 return false;
+            }
+
+            switch (mouseEventArgs.EventType) {
+                case MouseEventType.LeftMouseButtonPressed:
+                    _leftButtonDown = true;
+                    break;
+                case MouseEventType.LeftMouseButtonReleased:
+                    _leftButtonDown = false;
+                    break;
+                case MouseEventType.RightMouseButtonPressed:
+                    _rightButtonDown = true;
+                    break;
+                case MouseEventType.RightMouseButtonReleased:
+                    _rightButtonDown = false;
+                    break;
             }
 
             if (mouseEventArgs.EventType == MouseEventType.RightMouseButtonReleased) {
@@ -134,6 +154,7 @@ namespace Blish_HUD.Input {
                 _hudFocused = false;
                 this.CameraDragging = false;
                 _mouseEvent = null;
+                ReleasePressedButtons();
                 return;
             }
 
@@ -251,8 +272,32 @@ namespace Blish_HUD.Input {
             _mouseEvent = null;
             _hudFocused = false;
             this.CameraDragging = false;
+            ReleasePressedButtons();
+        }
 
+        /// <summary>
+        /// Clears pressed button state and raises release events for buttons that were
+        /// still considered pressed. This allows controls with their own drag/selection
+        /// state (e.g. windows, scrollbars, text inputs) to clean up after a missed
+        /// button release while the input hook was disabled.
+        /// </summary>
+        private void ReleasePressedButtons() {
             var state = this.State;
+
+            bool leftPressed   = _leftButtonDown || state.LeftButton == ButtonState.Pressed;
+            bool rightPressed  = _rightButtonDown || state.RightButton == ButtonState.Pressed;
+
+            _leftButtonDown  = false;
+            _rightButtonDown = false;
+
+            bool anyPressed    = leftPressed
+                              || rightPressed
+                              || state.MiddleButton == ButtonState.Pressed
+                              || state.XButton1 == ButtonState.Pressed
+                              || state.XButton2 == ButtonState.Pressed;
+
+            if (!anyPressed) return;
+
             this.State = new MouseState(state.X,
                                         state.Y,
                                         state.ScrollWheelValue,
@@ -261,6 +306,14 @@ namespace Blish_HUD.Input {
                                         ButtonState.Released,
                                         ButtonState.Released,
                                         ButtonState.Released);
+
+            if (leftPressed) {
+                this.LeftMouseButtonReleased?.Invoke(this, new MouseEventArgs(MouseEventType.LeftMouseButtonReleased));
+            }
+
+            if (rightPressed) {
+                this.RightMouseButtonReleased?.Invoke(this, new MouseEventArgs(MouseEventType.RightMouseButtonReleased));
+            }
         }
 
         public void UnsetActiveControl() {
