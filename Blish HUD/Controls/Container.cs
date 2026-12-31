@@ -218,10 +218,14 @@ namespace Blish_HUD.Controls {
         /// <summary>
         /// Safely clears all child <see cref="Control"/> from this <see cref="Container"/>.
         /// </summary>
-        public void ClearChildren() {
-            while (_children.Count > 0) {
-                _children[0].Parent = null;
+        /// <returns>true, if all children could be removed; false, if one (or more) children refused to be removed.</returns>
+        public bool ClearChildren() {
+            var childrenArr = _children.ToArray();
+            foreach (var child in childrenArr) {
+                child.Parent = null;
             }
+
+            return _children.IsEmpty;
         }
 
         public override Control TriggerMouseInput(MouseEventType mouseEventType, MouseState ms) {
