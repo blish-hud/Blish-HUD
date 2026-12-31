@@ -226,7 +226,13 @@ namespace Blish_HUD.GameServices.ArcDps {
         private static void ReadFromStream(Stream stream, byte[] buffer, int length) {
             int bytesRead = 0;
             while (bytesRead != length) {
-                bytesRead += stream.Read(buffer, bytesRead, length - bytesRead);
+                int read = stream.Read(buffer, bytesRead, length - bytesRead);
+                
+                if (read == 0) {
+                    throw new EndOfStreamException("Failed to read from the ArcDPS connection.");
+                }
+        
+                bytesRead += read;
             }
         }
 
