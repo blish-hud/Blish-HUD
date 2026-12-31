@@ -54,7 +54,17 @@ namespace Blish_HUD.Controls {
         }
 
         public bool Remove(Tab tab) {
-            return _tabs.Remove(tab);
+            var index = _tabs.IndexOf(tab);
+
+            if (index == -1) return false;
+
+            _tabs.RemoveAt(index);
+
+            if (_owner.SelectedTab == tab) {
+                _owner.SelectedTab = _tabs.ElementAtOrDefault(Math.Min(index, _tabs.Count - 1));
+            }
+
+            return true;
         }
 
         /// <summary>
