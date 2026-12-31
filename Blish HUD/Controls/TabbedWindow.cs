@@ -241,9 +241,9 @@ namespace Blish_HUD.Controls {
             bool wasSelected = SelectedTab == tab;
 
             _tabs.RemoveAt(index);
-                _tabRegions.Remove(tab);
-                _panels.Remove(tab);
-                _views.Remove(tab);
+            _tabRegions.Remove(tab);
+            _panels.Remove(tab);
+            _views.Remove(tab);
             
             if (wasSelected) {
                 // Directly setting SelectedTabIndex would call OnTabChanged for us but crash on -1
@@ -286,7 +286,15 @@ namespace Blish_HUD.Controls {
         public override void RecalculateLayout() {
             base.RecalculateLayout();
 
-            if (_tabs.Count == 0) return;
+            if (_tabs.Count == 0) {
+                _layoutTopTabBarBounds             = Rectangle.Empty;
+                _layoutBottomTabBarBounds          = Rectangle.Empty;
+                _layoutTopSplitLineBounds          = Rectangle.Empty;
+                _layoutBottomSplitLineBounds       = Rectangle.Empty;
+                _layoutTopSplitLineSourceBounds    = Rectangle.Empty;
+                _layoutBottomSplitLineSourceBounds = Rectangle.Empty;
+                return;
+            }
 
             var firstTabBounds    = TabBoundsFromIndex(0);
             var selectedTabBounds = _tabRegions[this.SelectedTab];
