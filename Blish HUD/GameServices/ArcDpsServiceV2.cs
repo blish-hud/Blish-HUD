@@ -20,7 +20,7 @@ namespace Blish_HUD {
         /// The timespan after which ArcDPS is treated as not responding.
         /// </summary>
         private readonly TimeSpan _leeway = TimeSpan.FromMilliseconds(1000);
-        private readonly CancellationTokenSource _arcDpsClientCancellationTokenSource = new CancellationTokenSource();
+        private CancellationTokenSource _arcDpsClientCancellationTokenSource;
         private readonly List<Action> _registerListeners = new List<Action>();
         private IArcDpsClient _arcDpsClient;
         private bool _hudIsActive;
@@ -120,12 +120,14 @@ namespace Blish_HUD {
                 }
 
                 if (_arcDpsClient != null) {
-                    _arcDpsClientCancellationTokenSource.Cancel();
+                    _arcDpsClientCancellationTokenSource?.Cancel();
                     _arcDpsClient.Dispose();
                     _arcDpsClient = null;
+                    _arcDpsClientCancellationTokenSource?.Dispose();
                 }
 
-                _arcDpsClient = new ArcDpsClient(version);
+                _arcDpsClientCancellationTokenSource = new CancellationTokenSource();
+                _arcDpsClient                        = new ArcDpsClient(version);
 
                 foreach (var item in _registerListeners) {
                     item();
