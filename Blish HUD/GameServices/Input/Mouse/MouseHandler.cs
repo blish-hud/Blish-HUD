@@ -1,4 +1,5 @@
 ﻿using System;
+using System.Threading;
 using System.Windows.Forms;
 using Blish_HUD.Controls;
 using Blish_HUD.Input.WinApi;
@@ -18,33 +19,50 @@ namespace Blish_HUD.Input {
         /// </summary>
         public Point Position => this.State.Position;
 
-        public Point PositionRaw { get; private set; }
+        // Point is a struct of two ints, so it cannot be marked volatile and struct
+        // reads/writes are not guaranteed to be atomic. Split into two ints so each
+        // coordinate can be read/written atomically via Volatile (the X/Y pair itself
+        // is not a coherent snapshot, which is acceptable for this diagnostic value).
+        private int _positionRawX;
+        private int _positionRawY;
+
+        public Point PositionRaw {
+            get => new Point(Volatile.Read(ref _positionRawX), Volatile.Read(ref _positionRawY));
+            private set {
+                Volatile.Write(ref _positionRawX, value.X);
+                Volatile.Write(ref _positionRawY, value.Y);
+            }
+        }
 
         /// <summary>
         /// The current state of the mouse.
         /// </summary>
         public MouseState State { get; private set; }
 
+        private volatile bool _cameraDragging;
         /// <summary>
         /// Indicates if the camera is being dragged.
         /// </summary>
-        public bool CameraDragging { get; private set; }
+        public bool CameraDragging {
+            get => _cameraDragging;
+            private set => _cameraDragging = value;
+        }
 
-        private Control _activeControl;
+        private volatile Control _activeControl;
         /// <summary>
         /// The <see cref="Controls.Control" /> that the mouse last moved over.
         /// </summary>
         public Control ActiveControl {
             get => _activeControl;
             private set {
-                _hudFocused    = value != null;
                 _activeControl = value;
+                _hudFocused    = value != null;
 
                 Control.ActiveControl = value;
             }
         }
 
-        private bool _cursorIsVisible = true;
+        private volatile bool _cursorIsVisible = true;
 
         private bool _recentlyEnabled = false;
 
@@ -66,7 +84,7 @@ namespace Blish_HUD.Input {
             }
         }
 
-        private bool           _hudFocused;
+        private volatile bool _hudFocused;
         private MouseEventArgs _mouseEvent;
 
         // Tracked from hook events because Mouse.GetState() can report stale button
@@ -108,17 +126,20 @@ namespace Blish_HUD.Input {
                 return false;
             }
 
-            if (!_hudFocused && mouseEventArgs.EventType == MouseEventType.RightMouseButtonPressed) {
+            bool hudFocused    = _hudFocused;
+            var  activeControl = _activeControl;
+
+            if (!hudFocused && mouseEventArgs.EventType == MouseEventType.RightMouseButtonPressed) {
                 this.CameraDragging = true;
             }
 
-            if (this.CameraDragging || !this.CursorIsVisible) return false;
-            
+            if (this.CameraDragging || !_cursorIsVisible) return false;
+
             _mouseEvent = mouseEventArgs;
 
             return mouseEventArgs.EventType != MouseEventType.LeftMouseButtonReleased             // Never block the users input if they are releasing the left mouse button
                 && mouseEventArgs.EventType != MouseEventType.RightMouseButtonReleased            // Never block the users input if they are releasing the right mouse button
-                && (_hudFocused && !this.ActiveControl.Captures.HasFlag(CaptureType.DoNotBlock)); // If no control, or if the current control has capture forced off, then do not block
+                && (hudFocused && activeControl != null && !activeControl.Captures.HasFlag(CaptureType.DoNotBlock)); // If no control, or if the current control has capture forced off, then do not block
         }
 
         private bool HandleHookedMouseEvent(MouseEventArgs e) {
@@ -153,7 +174,7 @@ namespace Blish_HUD.Input {
             if (!GameService.GameIntegration.Gw2Instance.Gw2IsRunning || !GameService.GameIntegration.Gw2Instance.Gw2HasFocus || GameService.Overlay.InterfaceHidden) {
                 _hudFocused = false;
                 this.CameraDragging = false;
-                _mouseEvent = null;
+                Interlocked.Exchange(ref _mouseEvent, null);
                 ReleasePressedButtons();
                 return;
             }
@@ -161,6 +182,7 @@ namespace Blish_HUD.Input {
             var prevMouseState = this.State;
 
             var rawMouseState = Mouse.GetState();
+            var pendingEvent  = Volatile.Read(ref _mouseEvent);
 
             if (CameraDragging) {
                 if (rawMouseState.RightButton == ButtonState.Released) {
@@ -173,7 +195,7 @@ namespace Blish_HUD.Input {
 
             this.State = new MouseState((int) (rawMouseState.X / GameService.Graphics.UIScaleMultiplier),
                                         (int) (rawMouseState.Y / GameService.Graphics.UIScaleMultiplier),
-                                        _mouseEvent?.WheelDelta ?? 0, 
+                                        pendingEvent?.WheelDelta ?? 0, 
                                         rawMouseState.LeftButton,
                                         rawMouseState.MiddleButton,
                                         rawMouseState.RightButton,
@@ -190,14 +212,14 @@ namespace Blish_HUD.Input {
             }
 
             // Handle mouse events blocked by the mouse hook
-            if (_mouseEvent != null) {
+            var mouseEvent = Interlocked.Exchange(ref _mouseEvent, null);
+            if (mouseEvent != null) {
                 if(_recentlyEnabled) {
                     _recentlyEnabled = false;
-                    SimulateNonCapturePressedEvent(_mouseEvent);
+                    SimulateNonCapturePressedEvent(mouseEvent);
                 }
 
-                HandleMouseEvent(_mouseEvent);
-                _mouseEvent = null;
+                HandleMouseEvent(mouseEvent);
             }
         }
 
@@ -269,7 +291,7 @@ namespace Blish_HUD.Input {
             // Ensure mouse state does not remain stuck if the hook is disabled
             // (e.g. GW2 loses focus) while a mouse button is held.
             _recentlyEnabled = false;
-            _mouseEvent = null;
+            Interlocked.Exchange(ref _mouseEvent, null);
             _hudFocused = false;
             this.CameraDragging = false;
             ReleasePressedButtons();
