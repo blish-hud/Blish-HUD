@@ -53,7 +53,7 @@ namespace Blish_HUD.Content {
         }
 
         private static Stream LoadFallbackMetadataStream() {
-            var datReader = new ZipArchiveReader(ApplicationSettings.Instance.RefPath);
+            using var datReader = new ZipArchiveReader(ApplicationSettings.Instance.RefPath);
 
             if (datReader.FileExists(METADATA_FILE)) {
                 try {

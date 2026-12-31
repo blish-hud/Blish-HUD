@@ -118,7 +118,7 @@ namespace Blish_HUD {
 
         protected override void Load() {
             Textures.Load();
-            var zipArchiveReader = new ZipArchiveReader(RefPath);
+            using var zipArchiveReader = new ZipArchiveReader(RefPath);
             _audioDataReader = zipArchiveReader.GetSubPath("audio");
         }
 
@@ -285,6 +285,8 @@ namespace Blish_HUD {
         protected override void Unload() {
             _loadedTextures.Clear();
             _loadedBitmapFonts.Clear();
+            _audioDataReader?.Dispose();
+            _audioDataReader = null;
         }
 
         protected override void Update(GameTime gameTime) { /* NOOP */ }

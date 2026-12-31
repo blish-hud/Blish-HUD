@@ -78,15 +78,24 @@ namespace Blish_HUD.Content {
             if ((fileEntry = this.GetArchiveEntry(filePath)) != null) {
                 _exclusiveStreamAccessMutex.WaitOne();
 
-                var memStream = new MemoryStream();
-                using (var entryStream = fileEntry.Open()) {
-                    entryStream.CopyTo(memStream);
+                try {
+                    var memStream = new MemoryStream();
+
+                    try {
+                        using (var entryStream = fileEntry.Open()) {
+                            entryStream.CopyTo(memStream);
+                        }
+
+                        memStream.Position = 0;
+                        return memStream;
+                    } catch {
+                        memStream.Dispose();
+                        throw;
+                    }
+                } finally {
+                    _exclusiveStreamAccessMutex.ReleaseMutex();
                 }
 
-                memStream.Position = 0;
-
-                _exclusiveStreamAccessMutex.ReleaseMutex();
-                return memStream;
             }
 
             return null;
@@ -137,6 +146,7 @@ namespace Blish_HUD.Content {
         
         public void Dispose() {
             _archive?.Dispose();
+            _exclusiveStreamAccessMutex?.Dispose();
         }
 
     }
