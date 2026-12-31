@@ -61,7 +61,27 @@ namespace Blish_HUD.Controls {
             _tabs.RemoveAt(index);
 
             if (_owner.SelectedTab == tab) {
-                _owner.SelectedTab = _tabs.ElementAtOrDefault(Math.Min(index, _tabs.Count - 1));
+                Tab newSelectedTab = null;
+
+                // Prefer the next enabled tab.
+                for (var i = index; i < _tabs.Count; i++) {
+                    if (_tabs[i].Enabled) {
+                        newSelectedTab = _tabs[i];
+                        break;
+                    }
+                }
+
+                // Fall back to an enabled tab that is before the removed one.
+                if (newSelectedTab == null) {
+                    for (var i = Math.Min(index - 1, _tabs.Count - 1); i >= 0; i--) {
+                        if (_tabs[i].Enabled) {
+                            newSelectedTab = _tabs[i];
+                            break;
+                        }
+                    }
+                }
+
+                _owner.SelectedTab = newSelectedTab;
             }
 
             return true;
