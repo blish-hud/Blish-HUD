@@ -86,9 +86,14 @@ namespace Blish_HUD.Controls {
                 Content.PlaySoundEffectByName($"tab-swap-{RandomUtil.GetRandom(1, 5)}");
             }
 
-            this.Subtitle = SelectedTab.Name;
+            var switchToTab = SelectedTab;
 
-            Navigate(_views[this.SelectedTab](), false);
+            this.Subtitle = switchToTab?.Name ?? string.Empty;
+            if (switchToTab != null) {
+                Navigate(_views[switchToTab](), false);
+            } else {
+                _activeViewContainer.Clear();
+            }
 
             this.TabChanged?.Invoke(this, e);
         }
@@ -246,12 +251,8 @@ namespace Blish_HUD.Controls {
             _views.Remove(tab);
             
             if (wasSelected) {
-                // Directly setting SelectedTabIndex would call OnTabChanged for us but crash on -1
-                _selectedTabIndex = Math.Min(index, _tabs.Count - 1);
-
-                if (_selectedTabIndex >= 0) {
-                    OnTabChanged(EventArgs.Empty);
-                }
+                // The setter calls OnTabChanged which handles -1 as well
+                SelectedTabIndex = Math.Min(index, _tabs.Count - 1);
             } else if (_selectedTabIndex > index) {
                 _selectedTabIndex--;
             }
