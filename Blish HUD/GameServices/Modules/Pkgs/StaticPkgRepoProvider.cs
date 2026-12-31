@@ -31,14 +31,7 @@ namespace Blish_HUD.Modules.Pkgs {
             if (!_pkgCache.ContainsKey(this.PkgUrl)) {
                 progress ??= new Progress<string>(Logger.Info);
 
-                var repoResults = new List<PkgManifest>();
-
-                repoResults.AddRange(await LoadRepo(progress));
-                repoResults.AddRange(await LoadRepo(progress, true));
-
-                if (repoResults.Count > 0) {
-                    _pkgCache[this.PkgUrl] = repoResults.ToArray();
-                }
+                await RefreshRepository(progress);
             }
             
             return _pkgCache.ContainsKey(this.PkgUrl);
@@ -91,7 +84,7 @@ namespace Blish_HUD.Modules.Pkgs {
 
         public virtual IEnumerable<(string OptionName, Action<bool> OptionAction, bool IsToggle, bool IsChecked)> GetExtraOptions() {
             // Actions
-            yield return (Strings.GameServices.Modules.RepoAndPkgManagement.PkgRepo_ProviderExtraOption_ReloadRepository, async (toggleState) => { await LoadRepo(); }, false, false);
+            yield return (Strings.GameServices.Modules.RepoAndPkgManagement.PkgRepo_ProviderExtraOption_ReloadRepository, async (toggleState) => { await RefreshRepository(); }, false, false);
 
             // Filters
             yield return (Strings.GameServices.Modules.RepoAndPkgManagement.PkgRepo_ProviderExtraOption_FilterSupportedVersions, (toggleState) => ToggleFilter(FilterShowOnlySupportedVersion, toggleState), true, _activeFilters.Contains(FilterShowOnlySupportedVersion));
@@ -129,5 +122,13 @@ namespace Blish_HUD.Modules.Pkgs {
             return !FilterShowOnlyInstalled(pkgManifest);
         }
 
+        private async Task RefreshRepository(IProgress<string> progress = null) {
+            var repoResults = new List<PkgManifest>();
+
+            repoResults.AddRange(await LoadRepo(progress));
+            repoResults.AddRange(await LoadRepo(progress, true));
+
+            _pkgCache[this.PkgUrl] = repoResults.ToArray();
+        }
     }
 }
