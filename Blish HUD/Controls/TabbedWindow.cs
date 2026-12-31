@@ -45,7 +45,7 @@ namespace Blish_HUD.Controls {
             }
         }
 
-        public WindowTab SelectedTab => _tabs.Count > _selectedTabIndex ? _tabs[_selectedTabIndex] : null;
+        public WindowTab SelectedTab => _selectedTabIndex >= 0 && _selectedTabIndex < _tabs.Count ? _tabs[_selectedTabIndex] : null;
 
         private int _hoveredTabIndex = 0;
         private int HoveredTabIndex {
@@ -233,25 +233,32 @@ namespace Blish_HUD.Controls {
         }
 
         public void RemoveTab(WindowTab tab) {
-            // TODO: If the last tab is for some reason removed, this will crash the application
-            var prevTab = _tabs.Count > 0 ? _tabs[this.SelectedTabIndex] : _tabs[0];
+            if (tab == null) return;
 
-            if (_tabs.Contains(tab)) {
-                _tabs.Remove(tab);
+            var index = _tabs.IndexOf(tab);
+            if (index == -1) return;
+            
+            bool wasSelected = SelectedTab == tab;
+
+            _tabs.RemoveAt(index);
                 _tabRegions.Remove(tab);
                 _panels.Remove(tab);
                 _views.Remove(tab);
+            
+            if (wasSelected) {
+                // Directly setting SelectedTabIndex would call OnTabChanged for us but crash on -1
+                _selectedTabIndex = Math.Min(index, _tabs.Count - 1);
+
+                if (_selectedTabIndex >= 0) {
+                    OnTabChanged(EventArgs.Empty);
+                }
+            } else if (_selectedTabIndex > index) {
+                _selectedTabIndex--;
             }
 
-            _tabs = _tabs.OrderBy(t => t.Priority).ToList();
-
-            for (var tabIndex = 0; tabIndex < _tabRegions.Count; tabIndex++) {
+            for (var tabIndex = 0; tabIndex < _tabs.Count; tabIndex++) {
                 var curTab = _tabs[tabIndex];
                 _tabRegions[curTab] = TabBoundsFromIndex(tabIndex);
-            }
-
-            if (_tabs.Contains(prevTab)) {
-                _selectedTabIndex = _tabs.IndexOf(prevTab);
             }
 
             Invalidate();
