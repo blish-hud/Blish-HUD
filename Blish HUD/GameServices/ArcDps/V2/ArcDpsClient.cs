@@ -213,12 +213,18 @@ namespace Blish_HUD.GameServices.ArcDps {
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
         private static void ReadMessage(ArrayPool<byte> pool, int messageLength, Stream networkStream, BlockingCollection<byte[]>[] messageQueues, byte messageType) {
             var messageBuffer = pool.Rent(messageLength);
-            ReadFromStream(networkStream, messageBuffer, messageLength);
-
-            if (messageQueues[messageType] != null) {
-                messageQueues[messageType]?.Add(messageBuffer);
-            } else {
-                pool.Return(messageBuffer);
+            bool queued = false;
+            try {
+                ReadFromStream(networkStream, messageBuffer, messageLength);
+            
+                if (messageQueues[messageType] != null) {
+                    messageQueues[messageType].Add(messageBuffer);
+                    queued = true;
+                }
+            } finally {
+                if (!queued) {
+                    pool.Return(messageBuffer);
+                }
             }
         }
 
