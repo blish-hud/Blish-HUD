@@ -77,6 +77,10 @@ namespace Blish_HUD.Input {
                 return false;
             }
 
+            if (mouseEventArgs.EventType == MouseEventType.RightMouseButtonReleased) {
+                this.CameraDragging = false;
+            }
+
             var activeForm = Form.ActiveForm;
 
             if (activeForm != null && activeForm.ClientRectangle.Contains(new System.Drawing.Point(mouseEventArgs.PointX, mouseEventArgs.PointY))) {
@@ -84,12 +88,8 @@ namespace Blish_HUD.Input {
                 return false;
             }
 
-            if (!_hudFocused) {
-                this.CameraDragging = mouseEventArgs.EventType switch {
-                    MouseEventType.RightMouseButtonPressed => true,
-                    MouseEventType.RightMouseButtonReleased => false,
-                    _ => this.CameraDragging
-                };
+            if (!_hudFocused && mouseEventArgs.EventType == MouseEventType.RightMouseButtonPressed) {
+                this.CameraDragging = true;
             }
 
             if (this.CameraDragging || !this.CursorIsVisible) return false;
@@ -137,13 +137,18 @@ namespace Blish_HUD.Input {
                 return;
             }
 
-            if (CameraDragging) {
-                return;
-            }
-
             var prevMouseState = this.State;
 
             var rawMouseState = Mouse.GetState();
+
+            if (CameraDragging) {
+                if (rawMouseState.RightButton == ButtonState.Released) {
+                    Logger.Debug("Clearing stale CameraDragging state because the right mouse button is no longer pressed.");
+                    this.CameraDragging = false;
+                } else {
+                    return;
+                }
+            }
 
             this.State = new MouseState((int) (rawMouseState.X / GameService.Graphics.UIScaleMultiplier),
                                         (int) (rawMouseState.Y / GameService.Graphics.UIScaleMultiplier),
