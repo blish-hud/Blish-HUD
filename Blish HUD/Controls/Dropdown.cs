@@ -44,8 +44,7 @@ namespace Blish_HUD.Controls {
 
                 this.Parent = Graphics.SpriteScreen;
 
-                Input.Mouse.LeftMouseButtonPressed  += InputOnMousedOffDropdownPanel;
-                Input.Mouse.RightMouseButtonPressed += InputOnMousedOffDropdownPanel;
+                Input.Mouse.MouseButtonPressed += InputOnMousedOffDropdownPanel;
             }
 
             private Point GetPanelLocation() {
@@ -164,8 +163,7 @@ namespace Blish_HUD.Controls {
                     _assocDropdown            = null;
                 }
 
-                Input.Mouse.LeftMouseButtonPressed  -= InputOnMousedOffDropdownPanel;
-                Input.Mouse.RightMouseButtonPressed -= InputOnMousedOffDropdownPanel;
+                Input.Mouse.MouseButtonPressed -= InputOnMousedOffDropdownPanel;
 
                 base.DisposeControl();
             }

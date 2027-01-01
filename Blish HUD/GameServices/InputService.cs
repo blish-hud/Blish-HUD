@@ -7,6 +7,7 @@ namespace Blish_HUD {
         private static readonly Logger Logger = Logger.GetLogger<InputService>();
 
         private readonly IHookManager _hookManager;
+        private          bool         _hooksEnabled;
 
         /// <summary>
         /// Provides details about the current mouse state.
@@ -30,7 +31,10 @@ namespace Blish_HUD {
         }
 
         internal void EnableHooks() {
+            if (_hooksEnabled) return;
+
             if (_hookManager.EnableHook()) {
+                _hooksEnabled = true;
                 _hookManager.RegisterMouseHandler(Mouse.HandleInput);
                 _hookManager.RegisterKeyboardHandler(Keyboard.HandleInput);
 
@@ -42,6 +46,9 @@ namespace Blish_HUD {
         }
 
         internal void DisableHooks() {
+            if (!_hooksEnabled) return;
+
+            _hooksEnabled = false;
             _hookManager.DisableHook();
             _hookManager.UnregisterMouseHandler(Mouse.HandleInput);
             _hookManager.UnregisterKeyboardHandler(Keyboard.HandleInput);

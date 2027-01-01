@@ -36,8 +36,10 @@ namespace Blish_HUD.Controls {
 
         /// <summary>
         /// The default <c>CaptureType</c>.
-        /// Intercepts mouse input (allowing for: <see cref="Control.LeftMouseButtonPressed"/>, <see cref="Control.LeftMouseButtonReleased"/>, <see cref="Control.RightMouseButtonPressed"/>,
-        /// <see cref="Control.RightMouseButtonReleased"/>, <see cref="Control.MouseMoved"/>, <see cref="Control.MouseEntered"/>, <see cref="Control.MouseLeft"/>).
+        /// Intercepts mouse input (allowing for: <see cref="Control.LeftMouseButtonPressed"/>, <see cref="Control.LeftMouseButtonReleased"/>, <see cref="Control.MiddleMouseButtonPressed"/>,
+        /// <see cref="Control.MiddleMouseButtonReleased"/>, <see cref="Control.RightMouseButtonPressed"/>, <see cref="Control.RightMouseButtonReleased"/>,
+        /// <see cref="Control.XButton1Pressed"/>, <see cref="Control.XButton1Released"/>, <see cref="Control.XButton2Pressed"/>, <see cref="Control.XButton2Released"/>,
+        /// <see cref="Control.MouseMoved"/>, <see cref="Control.MouseEntered"/>, <see cref="Control.MouseLeft"/>).
         /// Input is also blocked from being sent through to Guild Wars 2 unless the <see cref="DoNotBlock"/> flag is also set.
         /// </summary>
         Mouse = 0x4,
@@ -172,9 +174,15 @@ namespace Blish_HUD.Controls {
 
         public event EventHandler<MouseEventArgs> LeftMouseButtonPressed;
         public event EventHandler<MouseEventArgs> LeftMouseButtonReleased;
+        public event EventHandler<MouseEventArgs> MiddleMouseButtonPressed;
+        public event EventHandler<MouseEventArgs> MiddleMouseButtonReleased;
         public event EventHandler<MouseEventArgs> MouseMoved;
         public event EventHandler<MouseEventArgs> RightMouseButtonPressed;
         public event EventHandler<MouseEventArgs> RightMouseButtonReleased;
+        public event EventHandler<MouseEventArgs> XButton1Pressed;
+        public event EventHandler<MouseEventArgs> XButton1Released;
+        public event EventHandler<MouseEventArgs> XButton2Pressed;
+        public event EventHandler<MouseEventArgs> XButton2Released;
         public event EventHandler<MouseEventArgs> MouseWheelScrolled;
         public event EventHandler<MouseEventArgs> MouseEntered;
         public event EventHandler<MouseEventArgs> MouseLeft;
@@ -225,6 +233,22 @@ namespace Blish_HUD.Controls {
         }
 
         /// <summary>
+        /// Called when a middle mouse button press occurs on the <see cref="Control"/>.
+        /// If overriding, ensure you call the base method.
+        /// </summary>
+        protected virtual void OnMiddleMouseButtonPressed(MouseEventArgs e) {
+            this.MiddleMouseButtonPressed?.Invoke(this, e);
+        }
+
+        /// <summary>
+        /// Called when a middle mouse button release occurs on the <see cref="Control"/>.
+        /// If overriding, ensure you call the base method.
+        /// </summary>
+        protected virtual void OnMiddleMouseButtonReleased(MouseEventArgs e) {
+            this.MiddleMouseButtonReleased?.Invoke(this, e);
+        }
+
+        /// <summary>
         /// Called when a right mouse button press occurs on the <see cref="Control"/>.
         /// If overriding, ensure you call the base method.
         /// </summary>
@@ -238,6 +262,38 @@ namespace Blish_HUD.Controls {
         /// </summary>
         protected virtual void OnRightMouseButtonReleased(MouseEventArgs e) {
             this.RightMouseButtonReleased?.Invoke(this, e);
+        }
+
+        /// <summary>
+        /// Called when the first extended mouse button (XButton1) is pressed on the <see cref="Control"/>.
+        /// If overriding, ensure you call the base method.
+        /// </summary>
+        protected virtual void OnXButton1Pressed(MouseEventArgs e) {
+            this.XButton1Pressed?.Invoke(this, e);
+        }
+
+        /// <summary>
+        /// Called when the first extended mouse button (XButton1) is released on the <see cref="Control"/>.
+        /// If overriding, ensure you call the base method.
+        /// </summary>
+        protected virtual void OnXButton1Released(MouseEventArgs e) {
+            this.XButton1Released?.Invoke(this, e);
+        }
+
+        /// <summary>
+        /// Called when the second extended mouse button (XButton2) is pressed on the <see cref="Control"/>.
+        /// If overriding, ensure you call the base method.
+        /// </summary>
+        protected virtual void OnXButton2Pressed(MouseEventArgs e) {
+            this.XButton2Pressed?.Invoke(this, e);
+        }
+
+        /// <summary>
+        /// Called when the second extended mouse button (XButton2) is released on the <see cref="Control"/>.
+        /// If overriding, ensure you call the base method.
+        /// </summary>
+        protected virtual void OnXButton2Released(MouseEventArgs e) {
+            this.XButton2Released?.Invoke(this, e);
         }
 
         /// <summary>
@@ -818,11 +874,29 @@ namespace Blish_HUD.Controls {
                 case MouseEventType.LeftMouseButtonReleased:
                     OnLeftMouseButtonReleased(new MouseEventArgs(MouseEventType.LeftMouseButtonReleased));
                     break;
+                case MouseEventType.MiddleMouseButtonPressed:
+                    OnMiddleMouseButtonPressed(new MouseEventArgs(MouseEventType.MiddleMouseButtonPressed));
+                    break;
+                case MouseEventType.MiddleMouseButtonReleased:
+                    OnMiddleMouseButtonReleased(new MouseEventArgs(MouseEventType.MiddleMouseButtonReleased));
+                    break;
                 case MouseEventType.RightMouseButtonPressed:
                     OnRightMouseButtonPressed(new MouseEventArgs(MouseEventType.RightMouseButtonPressed));
                     break;
                 case MouseEventType.RightMouseButtonReleased:
                     OnRightMouseButtonReleased(new MouseEventArgs(MouseEventType.RightMouseButtonReleased));
+                    break;
+                case MouseEventType.XButton1Pressed:
+                    OnXButton1Pressed(new MouseEventArgs(MouseEventType.XButton1Pressed));
+                    break;
+                case MouseEventType.XButton1Released:
+                    OnXButton1Released(new MouseEventArgs(MouseEventType.XButton1Released));
+                    break;
+                case MouseEventType.XButton2Pressed:
+                    OnXButton2Pressed(new MouseEventArgs(MouseEventType.XButton2Pressed));
+                    break;
+                case MouseEventType.XButton2Released:
+                    OnXButton2Released(new MouseEventArgs(MouseEventType.XButton2Released));
                     break;
                 case MouseEventType.MouseMoved:
                     OnMouseMoved(new MouseEventArgs(MouseEventType.MouseMoved));
@@ -841,8 +915,14 @@ namespace Blish_HUD.Controls {
                 case MouseEventType.MouseMoved:
                 case MouseEventType.LeftMouseButtonPressed:
                 case MouseEventType.LeftMouseButtonReleased:
+                case MouseEventType.MiddleMouseButtonPressed:
+                case MouseEventType.MiddleMouseButtonReleased:
                 case MouseEventType.RightMouseButtonPressed:
                 case MouseEventType.RightMouseButtonReleased:
+                case MouseEventType.XButton1Pressed:
+                case MouseEventType.XButton1Released:
+                case MouseEventType.XButton2Pressed:
+                case MouseEventType.XButton2Released:
                 case MouseEventType.MouseEntered:
                 case MouseEventType.MouseLeft:
                     if (inputCapture.HasFlag(CaptureType.Mouse) || inputCapture.HasFlag(CaptureType.Filter)) {
@@ -958,15 +1038,21 @@ namespace Blish_HUD.Controls {
                     this.EffectInFront = null;
 
                     // Disconnect all existing event handlers
-                    this.LeftMouseButtonPressed   = null;
-                    this.LeftMouseButtonReleased  = null;
-                    this.MouseMoved               = null;
-                    this.RightMouseButtonPressed  = null;
-                    this.RightMouseButtonReleased = null;
-                    this.MouseWheelScrolled       = null;
-                    this.MouseEntered             = null;
-                    this.MouseLeft                = null;
-                    this.Click                    = null;
+                    this.LeftMouseButtonPressed     = null;
+                    this.LeftMouseButtonReleased    = null;
+                    this.MiddleMouseButtonPressed   = null;
+                    this.MiddleMouseButtonReleased  = null;
+                    this.MouseMoved                 = null;
+                    this.RightMouseButtonPressed    = null;
+                    this.RightMouseButtonReleased   = null;
+                    this.XButton1Pressed            = null;
+                    this.XButton1Released           = null;
+                    this.XButton2Pressed            = null;
+                    this.XButton2Released           = null;
+                    this.MouseWheelScrolled         = null;
+                    this.MouseEntered               = null;
+                    this.MouseLeft                  = null;
+                    this.Click                      = null;
 
                     this.Resized         = null;
                     this.Moved           = null;

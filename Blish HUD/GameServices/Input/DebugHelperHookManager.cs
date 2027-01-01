@@ -73,8 +73,19 @@ namespace Blish_HUD.Input {
 
             Logger.Debug("Enabling DebugHelper input hooks");
 
-            _isHookEnabled = _mouseHookManager.EnableHook() && _keyboardHookManager.EnableHook();
-            return _isHookEnabled;
+            bool mouseEnabled    = _mouseHookManager.EnableHook();
+            bool keyboardEnabled = _keyboardHookManager.EnableHook();
+
+            if (!mouseEnabled || !keyboardEnabled) {
+                // Avoid leaving a partially enabled hook behind.
+                _mouseHookManager.DisableHook();
+                _keyboardHookManager.DisableHook();
+                _isHookEnabled = false;
+                return false;
+            }
+
+            _isHookEnabled = true;
+            return true;
         }
 
         public void DisableHook() {
