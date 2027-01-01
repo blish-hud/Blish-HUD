@@ -100,6 +100,11 @@ namespace Blish_HUD {
         protected override void Load() {
             Gw2Mumble.Info.ProcessIdChanged += Start;
             _stopwatch.Start();
+
+            _registerListeners.Add(() => _arcDpsClient.RegisterMessageTypeListener(
+                new ArcDpsMessageListener<ImGuiCallback>(MessageType.ImGui, async (imGuiCallback, ct) => {
+                    this.HudIsActive = imGuiCallback.NotCharacterSelectOrLoading != 0;
+                })));
         }
 
         /// <summary>
@@ -134,10 +139,6 @@ namespace Blish_HUD {
 
                 _arcDpsClient.Error += SocketErrorHandler;
                 _arcDpsClient.Initialize(new IPEndPoint(IPAddress.Loopback, GetPort(processId, version)), _arcDpsClientCancellationTokenSource.Token);
-
-                RegisterMessageType(new ArcDpsMessageListener<ImGuiCallback>(MessageType.ImGui, async (imGuiCallback, ct) => {
-                    this.HudIsActive = imGuiCallback.NotCharacterSelectOrLoading != 0;
-                }));
             }
         }
 
