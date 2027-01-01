@@ -22,9 +22,19 @@ namespace Blish_HUD.Input {
         public Point MousePosition => GameService.Input.Mouse.Position;
 
         /// <summary>
+        /// The number of consecutive clicks that make up this click event.
+        /// </summary>
+        public int ClickCount { get; }
+
+        /// <summary>
         /// Indicates if the click event is considered a double-click.
         /// </summary>
-        public bool IsDoubleClick { get; }
+        public bool IsDoubleClick => this.ClickCount == 2;
+
+        /// <summary>
+        /// Indicates if the click event is considered a triple-click.
+        /// </summary>
+        public bool IsTripleClick => this.ClickCount == 3;
 
         internal int PointX { get; }
 
@@ -46,9 +56,22 @@ namespace Blish_HUD.Input {
             }
         }
 
-        public MouseEventArgs(MouseEventType eventType) { this.EventType = eventType; }
+        public MouseEventArgs(MouseEventType eventType) {
+            this.EventType  = eventType;
+            this.ClickCount = 1;
+        }
 
-        public MouseEventArgs(MouseEventType eventType, bool isDoubleClick) : this(eventType) { this.IsDoubleClick = isDoubleClick; }
+        public MouseEventArgs(MouseEventType eventType, bool isDoubleClick) : this(eventType) {
+            this.ClickCount = isDoubleClick ? 2 : 1;
+        }
+
+        public MouseEventArgs(MouseEventType eventType, bool isDoubleClick, bool isTripleClick) : this(eventType) {
+            this.ClickCount = isTripleClick ? 3 : isDoubleClick ? 2 : 1;
+        }
+
+        public MouseEventArgs(MouseEventType eventType, int clickCount) : this(eventType) {
+            this.ClickCount = clickCount;
+        }
 
         internal MouseEventArgs(MouseEventType eventType, MouseLLHookStruct details) : this(
                                                                                             eventType, details.Point.X, details.Point.Y, details.MouseData, details.Flags,

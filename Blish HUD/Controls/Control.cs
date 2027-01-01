@@ -196,7 +196,8 @@ namespace Blish_HUD.Controls {
         }
 
         private double _lastClickTime = 0;
-        private bool _clickPrimed = false;
+        private int    _clickCount    = 0;
+        private bool   _clickPrimed   = false;
 
         /// <summary>
         /// Called when a left mouse button release occurs on the <see cref="Control"/>.
@@ -205,14 +206,22 @@ namespace Blish_HUD.Controls {
         protected virtual void OnLeftMouseButtonReleased(MouseEventArgs e) {
             this.LeftMouseButtonReleased?.Invoke(this, e);
 
-            if (_enabled && _clickPrimed) {
-                // Distinguish click from double-click
-                if (GameService.Overlay.CurrentGameTime.TotalGameTime.TotalMilliseconds - _lastClickTime < SystemInformation.DoubleClickTime) {
-                    OnClick(new MouseEventArgs(e.EventType, true));
+            bool clickPrimed = _clickPrimed;
+            _clickPrimed = false;
+
+            if (_enabled && clickPrimed) {
+                double clickTime = GameService.Overlay.CurrentGameTime.TotalGameTime.TotalMilliseconds;
+
+                // Distinguish single, double, and triple clicks
+                if (_clickCount > 0 && clickTime - _lastClickTime < SystemInformation.DoubleClickTime) {
+                    _clickCount = (_clickCount % 3) + 1;
                 } else {
-                    _lastClickTime = GameService.Overlay.CurrentGameTime.TotalGameTime.TotalMilliseconds;
-                    OnClick(e);
+                    _clickCount = 1;
                 }
+
+                _lastClickTime = clickTime;
+
+                OnClick(_clickCount == 1 ? e : new MouseEventArgs(e.EventType, _clickCount));
             }
         }
 
