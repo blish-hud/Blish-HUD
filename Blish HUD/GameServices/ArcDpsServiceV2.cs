@@ -120,6 +120,7 @@ namespace Blish_HUD {
                 }
 
                 if (_arcDpsClient != null) {
+                    _arcDpsClient.Error -= SocketErrorHandler;
                     _arcDpsClientCancellationTokenSource.Cancel();
                     _arcDpsClient.Dispose();
                     _arcDpsClient = null;
