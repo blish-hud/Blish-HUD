@@ -206,7 +206,6 @@ namespace Blish_HUD.Controls {
             var evRes = new ChildChangedEventArgs(this, child, false, resultingChildren);
             OnChildRemoved(evRes);
 
-            // TODO: Currently if a child removal is canceled, the child control will still set their parent to null, despite still being listed as a child here
             if (evRes.Cancel) return false;
 
             _children.Remove(child);
@@ -220,8 +219,9 @@ namespace Blish_HUD.Controls {
         /// Safely clears all child <see cref="Control"/> from this <see cref="Container"/>.
         /// </summary>
         public void ClearChildren() {
-            while (_children.Count > 0) {
-                _children[0].Parent = null;
+            var childrenArr = _children.ToArray();
+            foreach (var child in childrenArr) {
+                child.Parent = null;
             }
         }
 

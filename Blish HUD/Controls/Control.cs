@@ -632,11 +632,11 @@ namespace Blish_HUD.Controls {
             get => _parent;
             set {
                 var currentParent = _parent;
-
+                
                 if (SetProperty(ref _parent, value)) {
-                    currentParent?.RemoveChild(this);
-
-                    _parent = value;
+                    if (currentParent != null && !currentParent.RemoveChild(this)) {
+                        _parent = currentParent;
+                    }
 
                     if (this.Parent == null || !this.Parent.AddChild(this)) {
                         _parent = null;
