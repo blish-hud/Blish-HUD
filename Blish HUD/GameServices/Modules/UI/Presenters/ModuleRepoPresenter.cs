@@ -51,10 +51,14 @@ namespace Blish_HUD.Modules.UI.Presenters {
                 var menuItem = this.View.SettingsMenu.AddMenuItem(option.OptionName);
                 menuItem.CanCheck = option.IsToggle;
                 menuItem.Checked  = option.IsChecked;
-                menuItem.Click += delegate {
-                    option.OptionAction(menuItem.Checked);
+                menuItem.Click += async delegate {
+                    try {
+                        await option.OptionAction(menuItem.Checked);
 
-                    UpdatePackagesView();
+                        UpdatePackagesView();
+                    } catch (Exception) {
+                        // Prevent async exception from crashing the application
+                    }
                 };
             }
         }
