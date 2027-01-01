@@ -201,26 +201,26 @@ namespace Blish_HUD.GameIntegration {
         private async Task LoadGfxSettings(int remainingAttempts) {
             try {
                 if (TryGetGfxSettingsFileStream(out var gfxSettingsFileStream)) {
-                    using (var gfxSettingsXmlReader = XmlReader.Create(gfxSettingsFileStream, new XmlReaderSettings { Async = true })) {
-                        await gfxSettingsXmlReader.MoveToContentAsync();
+                    using (gfxSettingsFileStream) {
+                        using (var gfxSettingsXmlReader = XmlReader.Create(gfxSettingsFileStream, new XmlReaderSettings { Async = true })) {
+                            await gfxSettingsXmlReader.MoveToContentAsync();
 
-                        while (gfxSettingsXmlReader.ReadToFollowing("OPTION")) {
-                            gfxSettingsXmlReader.MoveToAttribute("Name");
-                            string settingName = await gfxSettingsXmlReader.GetValueAsync();
-                            gfxSettingsXmlReader.MoveToAttribute("Value");
-                            string settingValue = await gfxSettingsXmlReader.GetValueAsync();
+                            while (gfxSettingsXmlReader.ReadToFollowing("OPTION")) {
+                                gfxSettingsXmlReader.MoveToAttribute("Name");
+                                string settingName = await gfxSettingsXmlReader.GetValueAsync();
+                                gfxSettingsXmlReader.MoveToAttribute("Value");
+                                string settingValue = await gfxSettingsXmlReader.GetValueAsync();
 
-                            _settings[settingName] = settingValue;
+                                _settings[settingName] = settingValue;
 
-                            Logger.Trace($"Loaded {settingName} = {settingValue} from GSA.");
+                                Logger.Trace($"Loaded {settingName} = {settingValue} from GSA.");
 
-                            this.IsAvailable = true;
+                                this.IsAvailable = true;
 
-                            GfxSettingsReloaded?.Invoke(this, EventArgs.Empty);
+                                GfxSettingsReloaded?.Invoke(this, EventArgs.Empty);
+                            }
                         }
                     }
-
-                    gfxSettingsFileStream.Dispose();
 
                     Logger.Debug("Finished parsing GSA file.");
 
