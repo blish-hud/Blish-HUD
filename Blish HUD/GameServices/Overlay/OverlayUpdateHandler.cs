@@ -15,7 +15,7 @@ namespace Blish_HUD.Overlay {
 
         private const string UPDATE_SETTINGS = nameof(OverlayUpdateHandler) + "Configuration";
 
-        private const string DEFAULT_CORERELEASE_URL = "https://versions.blishhud.com/all.json?cv={0}";
+        internal const string DEFAULT_CORERELEASE_URL = "https://versions.blishhud.com/all.json?cv={0}";
 
         private CoreVersionManifest[] _availableUpdates = Array.Empty<CoreVersionManifest>();
 

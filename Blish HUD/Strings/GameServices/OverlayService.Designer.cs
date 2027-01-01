@@ -269,6 +269,78 @@ namespace Blish_HUD.Strings.GameServices {
         }
         
         /// <summary>
+        ///   Looks up a localized string similar to Administrator permissions are required to update Blish HUD.
+        /// </summary>
+        internal static string SelfUpdate_Error_AdministratorPermissionRequired {
+            get {
+                return ResourceManager.GetString("SelfUpdate_Error_AdministratorPermissionRequired", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Looks up a localized string similar to Blish HUD does not have permission to modify its installation folder: {0}.
+        /// </summary>
+        internal static string SelfUpdate_Error_InstallDirectoryAccessDenied {
+            get {
+                return ResourceManager.GetString("SelfUpdate_Error_InstallDirectoryAccessDenied", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Looks up a localized string similar to The update could not be completed: {0} Blish HUD will try to start with the current installation.
+        /// </summary>
+        internal static string SelfUpdate_ElevatedUpdateFailed_Description {
+            get {
+                return ResourceManager.GetString("SelfUpdate_ElevatedUpdateFailed_Description", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Looks up a localized string similar to Blish HUD Update Failed.
+        /// </summary>
+        internal static string SelfUpdate_ElevatedUpdateFailed_Title {
+            get {
+                return ResourceManager.GetString("SelfUpdate_ElevatedUpdateFailed_Title", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Looks up a localized string similar to Blish HUD was updated, but it could not be restarted with your normal permissions. Please start Blish HUD manually.
+        /// </summary>
+        internal static string SelfUpdate_ElevatedUpdate_RelaunchFailed_Description {
+            get {
+                return ResourceManager.GetString("SelfUpdate_ElevatedUpdate_RelaunchFailed_Description", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Looks up a localized string similar to Blish HUD Could Not Restart.
+        /// </summary>
+        internal static string SelfUpdate_ElevatedUpdate_RelaunchFailed_Title {
+            get {
+                return ResourceManager.GetString("SelfUpdate_ElevatedUpdate_RelaunchFailed_Title", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Looks up a localized string similar to Updating requires administrator privileges because Blish HUD is installed in a restricted directory. You will be asked for administrator access when you press Update.
+        /// </summary>
+        internal static string SelfUpdate_AdministratorRequiredNotice {
+            get {
+                return ResourceManager.GetString("SelfUpdate_AdministratorRequiredNotice", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Looks up a localized string similar to Requesting administrator permissions....
+        /// </summary>
+        internal static string SelfUpdate_Progress_RequestingElevation {
+            get {
+                return ResourceManager.GetString("SelfUpdate_Progress_RequestingElevation", resourceCulture);
+            }
+        }
+        
+        /// <summary>
         ///   Looks up a localized string similar to New Prerelease Available.
         /// </summary>
         internal static string SelfUpdate_NewPrereleaseAvailable {
