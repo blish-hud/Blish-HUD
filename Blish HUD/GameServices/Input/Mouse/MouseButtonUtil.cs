@@ -27,9 +27,9 @@ namespace Blish_HUD.Input {
                 case MouseButton.Right:
                     return "Right Mouse";
                 case MouseButton.XButton1:
-                    return "Mouse 4 (XButton1)";
+                    return "Mouse 4";
                 case MouseButton.XButton2:
-                    return "Mouse 5 (XButton2)";
+                    return "Mouse 5";
                 default:
                     return string.Empty;
             }
