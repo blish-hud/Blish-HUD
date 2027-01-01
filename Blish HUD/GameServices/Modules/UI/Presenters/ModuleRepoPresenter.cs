@@ -57,7 +57,7 @@ namespace Blish_HUD.Modules.UI.Presenters {
 
                         UpdatePackagesView();
                     } catch (Exception) {
-                        // Prevent async exception from crashing blish
+                        // Prevent async exception from crashing the application
                     }
                 };
             }
