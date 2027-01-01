@@ -1,4 +1,5 @@
-﻿using System.Threading;
+﻿using System;
+using System.Threading;
 using System.Windows.Forms;
 using Timer = System.Windows.Forms.Timer;
 
@@ -11,9 +12,9 @@ namespace Blish_HUD.Input {
         private readonly IMouseHookManager    mouseHookManager;
         private readonly IKeyboardHookManager keyboardHookManager;
         private readonly AutoResetEvent       inputHookEvent = new AutoResetEvent(false);
-        private          bool                 stopRequested  = false;
+        private volatile bool                 stopRequested  = false;
         private          Thread               thread;
-        private          bool                 inputSuccessful = false;
+        private volatile bool                 inputSuccessful = false;
 
         public WinApiHookManager() {
             mouseHookManager    = new WinApiMouseHookManager();
@@ -29,12 +30,31 @@ namespace Blish_HUD.Input {
 
             Logger.Debug("Enabling WinAPI input hooks");
 
-            thread = new Thread(Loop);
-            thread.Start();
+            inputSuccessful = false;
+            thread          = new Thread(Loop);
+
+            try {
+                thread.Start();
+            } catch (Exception ex) {
+                Logger.Error(ex, "Failed to start WinAPI input hook thread.");
+                thread = null;
+                return false;
+            }
 
             // Wait for the hook to be completed and return the status
             inputHookEvent.WaitOne();
-            return inputSuccessful;
+
+            if (!inputSuccessful) {
+                // Ensure the failed hook thread is cleaned up so a later focus
+                // event can retry enabling the hooks.
+                stopRequested = true;
+                thread.Join();
+                stopRequested = false;
+                thread        = null;
+                return false;
+            }
+
+            return true;
         }
 
         public void DisableHook() {
@@ -72,8 +92,32 @@ namespace Blish_HUD.Input {
                 }
             };
 
-            if (mouseHookManager.EnableHook() && keyboardHookManager.EnableHook()) inputSuccessful = true;
-            inputHookEvent.Set();
+            bool hooksEnabled = false;
+
+            try {
+                bool mouseEnabled    = mouseHookManager.EnableHook();
+                bool keyboardEnabled = mouseEnabled && keyboardHookManager.EnableHook();
+
+                hooksEnabled = mouseEnabled && keyboardEnabled;
+
+                if (!hooksEnabled) {
+                    // Avoid leaving a partially enabled hook behind.
+                    mouseHookManager.DisableHook();
+                    keyboardHookManager.DisableHook();
+                }
+            } catch (Exception ex) {
+                Logger.Error(ex, "Failed to enable WinAPI input hooks.");
+                mouseHookManager.DisableHook();
+                keyboardHookManager.DisableHook();
+            } finally {
+                inputSuccessful = hooksEnabled;
+                inputHookEvent.Set();
+            }
+
+            if (!hooksEnabled) {
+                Logger.Debug("Message loop not started because WinAPI input hooks failed to enable.");
+                return;
+            }
 
             timer.Start();
 

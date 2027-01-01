@@ -93,13 +93,12 @@ namespace Blish_HUD.Controls {
         }
 
         private void SetupNewAssignmentWindow() {
-            var newHkAssign = new KeybindingAssignmentWindow(_text, _keyBinding.ModifierKeys, _keyBinding.PrimaryKey) {
+            var newHkAssign = new KeybindingAssignmentWindow(_text, _keyBinding.ModifierKeys, _keyBinding.PrimaryKey, _keyBinding.MouseButton) {
                 Parent = Graphics.SpriteScreen
             };
 
             newHkAssign.AssignmentAccepted += delegate {
-                _keyBinding.ModifierKeys = newHkAssign.ModifierKeys;
-                _keyBinding.PrimaryKey   = newHkAssign.PrimaryKey;
+                _keyBinding.SetBinding(newHkAssign.ModifierKeys, newHkAssign.PrimaryKey, newHkAssign.MouseButton);
 
                 OnBindingChanged(EventArgs.Empty);
             };

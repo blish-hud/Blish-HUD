@@ -31,8 +31,7 @@ namespace Blish_HUD.Controls {
         private static double _lastOpenTime;
 
         static ContextMenuStrip() {
-            Input.Mouse.LeftMouseButtonPressed += HandleMouseButtonPressed;
-            Input.Mouse.RightMouseButtonPressed += HandleMouseButtonPressed;
+            Input.Mouse.MouseButtonPressed += HandleMouseButtonPressed;
         }
 
         private static void RegisterContextMenuStrip(ContextMenuStrip contextMenuStrip) {
