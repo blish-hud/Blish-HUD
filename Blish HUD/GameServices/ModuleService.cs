@@ -206,7 +206,7 @@ namespace Blish_HUD {
         }
 
         private void HandleRefLoading() {
-            var datReader = new ZipArchiveReader(ApplicationSettings.Instance.RefPath);
+            using var datReader = new ZipArchiveReader(ApplicationSettings.Instance.RefPath);
 
             HandleFirstVersionLaunch(datReader);
             LoadCompatibility(datReader);
