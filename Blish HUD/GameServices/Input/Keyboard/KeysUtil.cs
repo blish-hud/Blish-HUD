@@ -121,6 +121,41 @@ namespace Blish_HUD.Input {
         }
 
         /// <summary>
+        /// Gets a display string representing a <see cref="ModifierKeys"/> and
+        /// <see cref="MouseButton"/> pair suitable for display in the UI.
+        /// </summary>
+        public static string GetFriendlyName(ModifierKeys modifierKeys, MouseButton mouseButton) {
+            if (mouseButton == MouseButton.None) {
+                return string.Empty;
+            }
+
+            string displayText = "";
+
+            if (modifierKeys != ModifierKeys.None) {
+                displayText = $"{modifierKeys.ToString().Replace(", ", " + ")} + ";
+            }
+
+            return displayText + MouseButtonUtil.GetFriendlyName(mouseButton);
+        }
+
+        /// <summary>
+        /// Gets the <see cref="ModifierKeys"/>, <see cref="Keys"/>, and <see cref="MouseButton"/> values
+        /// suitable for a <see cref="KeyBinding"/> from an <see cref="Enumerable"/> of <see cref="Keys"/>
+        /// and an optional mouse button. When a mouse button is provided, any pressed keyboard primary
+        /// key is discarded and only modifier keys are retained.
+        /// </summary>
+        public static (ModifierKeys Modifiers, Keys PrimaryKey, MouseButton MouseButton) SplitToBinding(IEnumerable<Keys> keys, MouseButton mouseButton) {
+            var keyList = keys as ICollection<Keys> ?? keys.ToList();
+
+            if (mouseButton != MouseButton.None) {
+                return (ModifiersFromKeys(keyList), Keys.None, mouseButton);
+            }
+
+            var (modifiers, primaryKey) = SplitToBindingPair(keyList);
+            return (modifiers, primaryKey, MouseButton.None);
+        }
+
+        /// <summary>
         /// Returns a flag indicating the set <see cref="ModifierKeys"/> and the remaining <see cref="Keys"/> value
         /// suitable for a <see cref="KeyBinding"/> from an <see cref="Enumerable"/> of <see cref="Keys"/>.
         /// </summary>

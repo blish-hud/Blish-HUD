@@ -95,6 +95,8 @@ namespace Blish_HUD.Input {
         private volatile bool _xButton1Down;
         private volatile bool _xButton2Down;
 
+        private readonly StagedKeyBindings _stagedKeyBindings = new StagedKeyBindings();
+
         internal MouseHandler() { }
 
         public bool HandleInput(MouseEventArgs mouseEventArgs) {
@@ -150,22 +152,34 @@ namespace Blish_HUD.Input {
             bool hudFocused    = _hudFocused;
             var  activeControl = _activeControl;
 
-            if (!hudFocused && mouseEventArgs.EventType == MouseEventType.RightMouseButtonPressed) {
-                this.CameraDragging = true;
-            }
-
-            if (this.CameraDragging || !_cursorIsVisible) return false;
-
-            _mouseEvent = mouseEventArgs;
-
             bool isButtonRelease = mouseEventArgs.EventType == MouseEventType.LeftMouseButtonReleased
                                 || mouseEventArgs.EventType == MouseEventType.MiddleMouseButtonReleased
                                 || mouseEventArgs.EventType == MouseEventType.RightMouseButtonReleased
                                 || mouseEventArgs.EventType == MouseEventType.XButton1Released
                                 || mouseEventArgs.EventType == MouseEventType.XButton2Released;
 
-            return !isButtonRelease                                                                  // Never block the users input if they are releasing a mouse button
-                && (hudFocused && activeControl != null && !activeControl.Captures.HasFlag(CaptureType.DoNotBlock)); // If no control, or if the current control has capture forced off, then do not block
+            bool isStaged = mouseEventArgs.MouseButton != MouseButton.None
+                         && _stagedKeyBindings.ContainsMouseButton(mouseEventArgs.MouseButton);
+
+            if (!hudFocused && mouseEventArgs.EventType == MouseEventType.RightMouseButtonPressed) {
+                this.CameraDragging = true;
+            }
+
+            if ((this.CameraDragging || !_cursorIsVisible) && !isStaged) return false;
+
+            _mouseEvent = mouseEventArgs;
+
+            return isStaged
+                || (!isButtonRelease                                                                  // Never block the users input if they are releasing a mouse button
+                    && (hudFocused && activeControl != null && !activeControl.Captures.HasFlag(CaptureType.DoNotBlock))); // If no control, or if the current control has capture forced off, then do not block
+        }
+
+        internal void StageKeyBinding(KeyBinding keyBinding) {
+            _stagedKeyBindings.Stage(keyBinding);
+        }
+
+        internal void UnstageKeyBinding(KeyBinding keyBinding) {
+            _stagedKeyBindings.Unstage(keyBinding);
         }
 
         private bool HandleHookedMouseEvent(MouseEventArgs e) {

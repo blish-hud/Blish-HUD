@@ -92,8 +92,7 @@ namespace Blish_HUD.Input {
         
         private Action<string> _textInputDelegate;
 
-        private readonly ReaderWriterLockSlim _stagedKeyBindingLock = new ReaderWriterLockSlim();
-        private readonly HashSet<KeyBinding>  _stagedKeyBindings    = new HashSet<KeyBinding>();
+        private readonly StagedKeyBindings _stagedKeyBindings = new StagedKeyBindings();
 
         internal KeyboardHandler() { }
 
@@ -184,21 +183,11 @@ namespace Blish_HUD.Input {
         }
 
         internal void StageKeyBinding(KeyBinding keyBinding) {
-            _stagedKeyBindingLock.EnterWriteLock();
-            if (!_stagedKeyBindings.Contains(keyBinding)) {
-                Logger.Debug("Staging keybind {keybind}.", keyBinding.GetBindingDisplayText());
-                _stagedKeyBindings.Add(keyBinding);
-            }
-            _stagedKeyBindingLock.ExitWriteLock();
+            _stagedKeyBindings.Stage(keyBinding);
         }
 
         internal void UnstageKeyBinding(KeyBinding keyBinding) {
-            _stagedKeyBindingLock.EnterWriteLock();
-            if (_stagedKeyBindings.Contains(keyBinding)) {
-                Logger.Debug("Unstaging keybind {keybind}.", keyBinding.GetBindingDisplayText());
-                _stagedKeyBindings.Remove(keyBinding);
-            }
-            _stagedKeyBindingLock.ExitWriteLock();
+            _stagedKeyBindings.Unstage(keyBinding);
         }
 
         private bool ProcessInput(KeyboardEventType eventType, Keys key) {
@@ -246,18 +235,7 @@ namespace Blish_HUD.Input {
 
             // We don't want to risk holding up the api response.  Better to
             // accidentally send a key to the game than to lag the users input.
-            if (_stagedKeyBindingLock.TryEnterReadLock(0)) {
-                foreach (var keyBinding in _stagedKeyBindings) {
-                    if (keyBinding.PrimaryKey == key) {
-                        _stagedKeyBindingLock.ExitReadLock();
-                        return true;
-                    }
-                }
-
-                _stagedKeyBindingLock.ExitReadLock();
-            }
-
-            return false;
+            return _stagedKeyBindings.ContainsKey(key);
         }
 
     }
