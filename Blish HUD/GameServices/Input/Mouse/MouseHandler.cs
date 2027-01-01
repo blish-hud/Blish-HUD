@@ -85,6 +85,7 @@ namespace Blish_HUD.Input {
         }
 
         private volatile bool _hudFocused;
+        private volatile bool _captureMouseInput;
         private MouseEventArgs _mouseEvent;
 
         // Tracked from hook events because Mouse.GetState() can report stale button
@@ -140,6 +141,11 @@ namespace Blish_HUD.Input {
 
             if (mouseEventArgs.EventType == MouseEventType.RightMouseButtonReleased) {
                 this.CameraDragging = false;
+            }
+
+            if (_captureMouseInput) {
+                _mouseEvent = mouseEventArgs;
+                return true;
             }
 
             var activeForm = Form.ActiveForm;
@@ -437,6 +443,15 @@ namespace Blish_HUD.Input {
 
         public void UnsetActiveControl() {
             this.ActiveControl = null;
+        }
+
+        /// <summary>
+        /// Enables or disables capturing mouse button input. While capturing, mouse
+        /// button events are blocked from reaching the game but are still delivered
+        /// to Blish HUD controls (for example, during keybinding assignment).
+        /// </summary>
+        public void SetMouseInputCapture(bool capture) {
+            _captureMouseInput = capture;
         }
 
         #region Events

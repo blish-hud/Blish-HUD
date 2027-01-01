@@ -3,6 +3,7 @@ using Blish_HUD.Input;
 using Microsoft.Xna.Framework;
 using Microsoft.Xna.Framework.Graphics;
 using Microsoft.Xna.Framework.Input;
+using MouseButtonType = Blish_HUD.Input.MouseButton;
 
 namespace Blish_HUD.Controls {
     public class KeybindingAssignmentWindow : Container, IWindow {
@@ -46,8 +47,9 @@ namespace Blish_HUD.Controls {
         private readonly Rectangle _normalizedHotkeyRegion = new Rectangle(60, 80, 225, 30);
         private readonly Rectangle _normalizedWindowRegion = new Rectangle(0,  0,  371, 200);
 
-        private ModifierKeys _modifierKeys;
-        private Keys         _primaryKey;
+        private ModifierKeys    _modifierKeys;
+        private Keys            _primaryKey;
+        private MouseButtonType _mouseButton;
 
         /// <summary>
         /// The current modifier key(s) assignment.
@@ -65,14 +67,26 @@ namespace Blish_HUD.Controls {
             private set => SetProperty(ref _primaryKey, value, true);
         }
 
+        /// <summary>
+        /// The current primary mouse button assignment.
+        /// </summary>
+        public MouseButtonType MouseButton {
+            get => _mouseButton;
+            private set => SetProperty(ref _mouseButton, value, true);
+        }
+
         private readonly string _assignmentName;
 
         private string _assignmentDisplayString;
 
-        public KeybindingAssignmentWindow(string assignmentName, ModifierKeys modifierKeys = ModifierKeys.None, Keys primaryKey = Keys.None) {
+        public KeybindingAssignmentWindow(string assignmentName, ModifierKeys modifierKeys = ModifierKeys.None, Keys primaryKey = Keys.None)
+            : this(assignmentName, modifierKeys, primaryKey, MouseButtonType.None) { /* NOOP */ }
+
+        public KeybindingAssignmentWindow(string assignmentName, ModifierKeys modifierKeys, Keys primaryKey, MouseButtonType mouseButton) {
             _assignmentName = assignmentName;
             _modifierKeys   = modifierKeys;
-            _primaryKey     = primaryKey;
+            _primaryKey     = mouseButton != MouseButtonType.None ? Keys.None : primaryKey;
+            _mouseButton    = mouseButton;
 
             this.BackgroundColor = Color.Black * 0.3f;
             this.Size            = new Point(_normalizedWindowRegion.Width, _normalizedWindowRegion.Height);
@@ -82,12 +96,14 @@ namespace Blish_HUD.Controls {
             BuildChildElements();
 
             Input.Keyboard.KeyStateChanged += KeyboardOnKeyStateChanged;
+            Input.Mouse.MouseButtonPressed += MouseOnMouseButtonPressed;
         }
 
         protected override void OnShown(EventArgs e) {
             Invalidate();
 
             GameService.Input.Keyboard.SetTextInputListner(BlockGameInput);
+            GameService.Input.Mouse.SetMouseInputCapture(true);
 
             base.OnShown(e);
         }
@@ -104,12 +120,32 @@ namespace Blish_HUD.Controls {
             }
 
             if (e.EventType == KeyboardEventType.KeyDown) {
-                (this.ModifierKeys, this.PrimaryKey) = KeysUtil.SplitToBindingPair(Input.Keyboard.KeysDown);
+                var (modifiers, primaryKey, mouseButton) = KeysUtil.SplitToBinding(Input.Keyboard.KeysDown, MouseButtonType.None);
+                SetAssignment(modifiers, primaryKey, mouseButton);
             }
+        }
+
+        private void MouseOnMouseButtonPressed(object sender, MouseEventArgs e) {
+            if (!this.Visible || !MouseButtonUtil.IsBindable(e.MouseButton)) return;
+
+            SetAssignment(Input.Keyboard.ActiveModifiers, Keys.None, e.MouseButton);
+        }
+
+        private void SetAssignment(ModifierKeys modifierKeys, Keys primaryKey, MouseButtonType mouseButton) {
+            if (mouseButton != MouseButtonType.None) {
+                primaryKey = Keys.None;
+            } else if (primaryKey != Keys.None) {
+                mouseButton = MouseButtonType.None;
+            }
+
+            this.ModifierKeys = modifierKeys;
+            this.PrimaryKey   = primaryKey;
+            this.MouseButton  = mouseButton;
         }
 
         private void FinishAssignment() {
             GameService.Input.Keyboard.UnsetTextInputListner(BlockGameInput);
+            GameService.Input.Mouse.SetMouseInputCapture(false);
 
             this.Dispose();
         }
@@ -153,8 +189,7 @@ namespace Blish_HUD.Controls {
             _acceptBttn.Location = new Point(_cancelBttn.Left - 8 - _acceptBttn.Width, _cancelBttn.Top);
 
             _unbindBttn.Click += delegate {
-                this.ModifierKeys = ModifierKeys.None;
-                this.PrimaryKey   = Keys.None;
+                SetAssignment(ModifierKeys.None, Keys.None, MouseButtonType.None);
             };
 
             _cancelBttn.Click += delegate {
@@ -186,10 +221,12 @@ namespace Blish_HUD.Controls {
                 this.ContentRegion = _windowRegion;
             }
 
-            _assignmentDisplayString = KeysUtil.GetFriendlyName(_modifierKeys, _primaryKey);
+            _assignmentDisplayString = _mouseButton != MouseButtonType.None
+                                           ? KeysUtil.GetFriendlyName(_modifierKeys, _mouseButton)
+                                           : KeysUtil.GetFriendlyName(_modifierKeys, _primaryKey);
 
             if (_unbindBttn != null) {
-                _unbindBttn.Enabled = this.PrimaryKey != Keys.None;
+                _unbindBttn.Enabled = this.PrimaryKey != Keys.None || this.MouseButton != MouseButtonType.None;
             }
         }
 
@@ -204,8 +241,10 @@ namespace Blish_HUD.Controls {
             base.DisposeControl();
 
             GameService.Input.Keyboard.UnsetTextInputListner(BlockGameInput);
+            GameService.Input.Mouse.SetMouseInputCapture(false);
 
             Input.Keyboard.KeyStateChanged -= KeyboardOnKeyStateChanged;
+            Input.Mouse.MouseButtonPressed    -= MouseOnMouseButtonPressed;
         }
 
         // We implement IWindow to avoid other windows from reacting to our ESC input
