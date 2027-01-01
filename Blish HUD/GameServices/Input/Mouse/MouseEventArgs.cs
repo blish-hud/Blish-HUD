@@ -13,6 +13,12 @@ namespace Blish_HUD.Input {
         /// </summary>
         public MouseEventType EventType { get; }
 
+        /// <summary>
+        /// The mouse button associated with this event, or <see cref="MouseButton.None"/>
+        /// for events not associated with a button (movement, wheel, etc.).
+        /// </summary>
+        public MouseButton MouseButton { get; }
+
         [Obsolete("Mouse state can be accessed directly via `GameService.Input.Mouse.State`.")]
         public MouseState MouseState => GameService.Input.Mouse.State;
 
@@ -46,7 +52,10 @@ namespace Blish_HUD.Input {
             }
         }
 
-        public MouseEventArgs(MouseEventType eventType) { this.EventType = eventType; }
+        public MouseEventArgs(MouseEventType eventType) {
+            this.EventType   = eventType;
+            this.MouseButton = MouseInputDecoder.GetButton(eventType);
+        }
 
         public MouseEventArgs(MouseEventType eventType, bool isDoubleClick) : this(eventType) { this.IsDoubleClick = isDoubleClick; }
 

@@ -9,8 +9,9 @@ namespace Blish_HUD.Input {
         public DebugHelperMouseHookManager(IMessageService debugHelperMessageService) : base(debugHelperMessageService) { }
 
         protected override void HookCallback(MouseEventMessage message) {
+            MouseEventType eventType = MouseInputDecoder.DecodeEventType(message.EventType, message.MouseData);
             MouseEventArgs mouseEventArgs = new MouseEventArgs(
-                                                               (MouseEventType)message.EventType, message.PointX, message.PointY, message.MouseData, message.Flags,
+                                                               eventType, message.PointX, message.PointY, message.MouseData, message.Flags,
                                                                message.Time, message.ExtraInfo
                                                               );
 
