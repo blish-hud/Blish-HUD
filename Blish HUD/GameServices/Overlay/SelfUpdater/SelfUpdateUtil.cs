@@ -23,7 +23,6 @@ namespace Blish_HUD.Overlay.SelfUpdater {
         private const string FILE_EXEBACKUP    = FILE_EXE + "__bak";
         private const string UPDATE_STAGINGDIR = "update";
         private const string FILE_STAGEDUPDATE = "update.zip";
-        private const string OFFICIAL_UPDATE_MANIFEST_URL = "https://versions.blishhud.com/all.json?cv=0.0.0";
 
         private const int RESTART_DELAY       = 3;
         private const int SINGLEPROCESS_DELAY = 10;
@@ -393,7 +392,8 @@ namespace Blish_HUD.Overlay.SelfUpdater {
                 ServicePointManager.SecurityProtocol |= SecurityProtocolType.Tls12;
 
                 string checksum = ComputeFileChecksum(archivePath);
-                CoreVersionManifest[] manifests = OFFICIAL_UPDATE_MANIFEST_URL.GetJsonAsync<CoreVersionManifest[]>().GetAwaiter().GetResult();
+                string manifestUrl = string.Format(OverlayUpdateHandler.DEFAULT_CORERELEASE_URL, Program.OverlayVersion.BaseAndPrerelease());
+                CoreVersionManifest[] manifests = manifestUrl.GetJsonAsync<CoreVersionManifest[]>().GetAwaiter().GetResult();
 
                 if (manifests == null || !manifests.Any(manifest => string.Equals(manifest.Checksum, checksum, StringComparison.OrdinalIgnoreCase))) {
                     throw new InvalidDataException("The update archive did not match a published Blish HUD release.");
