@@ -177,6 +177,7 @@ namespace Blish_HUD {
                         using (var textureStream = refEntry.Open()) {
                             var textureCanSeek = new MemoryStream();
                             textureStream.CopyTo(textureCanSeek);
+                            textureCanSeek.Seek(0, SeekOrigin.Begin);
 
                             if (GameService.Graphics == null) {
                                 return TextureUtil.FromStreamPremultiplied(BlishHud.Instance.GraphicsDevice, textureCanSeek);
